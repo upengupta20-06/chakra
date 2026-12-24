@@ -1,364 +1,231 @@
-import React, { useState, useEffect } from 'react';
-import { ModelPerformanceData } from '../types';
-import { fetchModelPerformance } from '../services/api';
-import { SourceBadge } from '../components/SourceBadge';
-import { 
-  BarChart3, 
-  CheckCircle, 
-  TrendingUp, 
-  AlertCircle, 
-  ShieldCheck, 
-  Globe, 
-  Layers, 
-  Table
-} from 'lucide-react';
-import { 
-  ResponsiveContainer, 
-  ScatterChart, 
-  Scatter, 
-  XAxis, 
-  YAxis, 
-  ZAxis, 
-  Tooltip, 
-  CartesianGrid, 
-  BarChart, 
-  Bar, 
-  Cell, 
-  Line 
+import React, { useState } from 'react';
+import {
+  Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis
 } from 'recharts';
+import { fetchPerformance } from '../services/api';
+import { C, axis, tooltipStyle } from '../lib/chart';
+import { SENSORS, signed } from '../lib/format';
+import { useAsync } from '../lib/useAsync';
+import { Key, Loading, Panel, Problem, Stat } from '../components/Panel';
+
+const th = 'font-normal text-xs text-slate-400 pb-2 text-left';
+const td = 'py-2 border-t border-line';
 
 export const PerformancePage: React.FC = () => {
-  const [data, setData] = useState<ModelPerformanceData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    async function load() {
-      try {
-        const perf = await fetchModelPerformance();
-        setData(perf);
-      } catch (err) {
-        console.error('Failed to load performance metrics:', err);
-      } finally {
-        setIsLoading(false);
-      }
-    }
-    load();
-  }, []);
-
-  if (isLoading || !data) {
-    return (
-      <div className="py-20 flex flex-col items-center justify-center space-y-3">
-        <div className="w-10 h-10 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin" />
-        <p className="text-sm font-mono text-cyan-400">Loading offline test set validation metrics...</p>
-      </div>
-    );
-  }
+  const { data, error } = useAsync(fetchPerformance, []);
+  const [on, setOn] = useState<string[]>(['IR1', 'WV', 'VIS', 'PMW']);
+  if (error) return <Problem message={error} className="h-96" />;
+  if (!data) return <Loading label="Loading test results" className="h-96" />;
 
   const m = data.metrics;
+  const { leads, ri } = data.forecast;
+  const subset = data.sensor_subsets.find((s) => s.sensors === SENSORS.map((x) => x.code).filter((c) => on.includes(c)).join('+'));
+  const worst = Math.max(...data.ablation.map((a) => a.rmse));
+  const rowTotals = data.confusion_matrix.matrix.map((r) => r.reduce((a, b) => a + b, 0));
 
   return (
-    <div className="space-y-6 pb-16 animate-fadeIn">
-      {/* Header Banner */}
-      <div className="bg-meteor-900/90 border border-meteor-800 p-6 rounded-2xl backdrop-blur-sm shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-2">
-          <div className="flex items-center space-x-2.5">
-            <div className="p-2 bg-blue-950 border border-blue-800 rounded-lg">
-              <BarChart3 className="w-5 h-5 text-blue-400" />
-            </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <h1 className="text-xl font-extrabold text-white font-mono tracking-wide">
-                  MODEL PERFORMANCE & SCIENTIFIC VALIDATION
-                </h1>
-                <SourceBadge source="[OFFLINE TEST SET]" />
-              </div>
-              <p className="text-xs font-mono text-slate-400">
-                Rigorous out-of-sample evaluation on {data.evaluation_samples} test cyclone sequence windows
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center space-x-2 bg-meteor-950 px-4 py-2 rounded-xl border border-meteor-800 text-xs font-mono">
-          <ShieldCheck className="w-4 h-4 text-emerald-400" />
-          <span className="text-slate-300">Independent Test Split (Zero Temporal Leakage)</span>
-        </div>
+    <div className="space-y-4 pb-12">
+      <div>
+        <h1 className="text-xl font-semibold text-slate-100">How good is it?</h1>
+        <p className="text-sm text-slate-400 mt-1 max-w-3xl">
+          Trained on {data.training_seasons.join(' to ')} and tested on {data.evaluation_storms} storms from {data.test_seasons.join(' to ')}, which played no part in
+          training or tuning. Ranges in brackets are 95% intervals from resampling whole storms.
+        </p>
       </div>
 
-      {/* Top Regression & Classification KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3.5">
-        <div className="bg-meteor-900/90 border border-meteor-800 p-4 rounded-xl shadow-md">
-          <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block mb-1">
-            MEAN ABSOLUTE ERROR
-          </span>
-          <div className="text-2xl sm:text-3xl font-mono font-extrabold text-cyan-400">
-            {m.mae} <span className="text-xs text-slate-400">kt</span>
-          </div>
-          <div className="text-[10px] font-mono text-slate-400 mt-1">
-            Bias: {m.bias > 0 ? `+${m.bias}` : m.bias} kt
-          </div>
-        </div>
-
-        <div className="bg-meteor-900/90 border border-meteor-800 p-4 rounded-xl shadow-md">
-          <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block mb-1">
-            ROOT MEAN SQUARED ERROR
-          </span>
-          <div className="text-2xl sm:text-3xl font-mono font-extrabold text-white">
-            {m.rmse} <span className="text-xs text-slate-400">kt</span>
-          </div>
-          <div className="text-[10px] font-mono text-slate-400 mt-1">
-            Across full test domain
-          </div>
-        </div>
-
-        <div className="bg-meteor-900/90 border border-meteor-800 p-4 rounded-xl shadow-md">
-          <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block mb-1">
-            COEFFICIENT OF DET. (R²)
-          </span>
-          <div className="text-2xl sm:text-3xl font-mono font-extrabold text-emerald-400">
-            {m.r2}
-          </div>
-          <div className="text-[10px] font-mono text-slate-400 mt-1">
-            Pearson r: {m.pearson_corr}
-          </div>
-        </div>
-
-        <div className="bg-meteor-900/90 border border-meteor-800 p-4 rounded-xl shadow-md">
-          <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block mb-1">
-            ACCURACY WITHIN ±10 KT
-          </span>
-          <div className="text-2xl sm:text-3xl font-mono font-extrabold text-amber-400">
-            {m.within_10kt_pct}%
-          </div>
-          <div className="text-[10px] font-mono text-slate-400 mt-1">
-            Within ±5 kt: {m.within_5kt_pct}%
-          </div>
-        </div>
-
-        <div className="bg-meteor-900/90 border border-meteor-800 p-4 rounded-xl shadow-md">
-          <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block mb-1">
-            ACCURACY WITHIN ±20 KT
-          </span>
-          <div className="text-2xl sm:text-3xl font-mono font-extrabold text-teal-400">
-            {m.within_20kt_pct}%
-          </div>
-          <div className="text-[10px] font-mono text-slate-400 mt-1">
-            Operational tolerance
-          </div>
-        </div>
-
-        <div className="bg-meteor-900/90 border border-meteor-800 p-4 rounded-xl shadow-md">
-          <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block mb-1">
-            INTENSITY CATEGORY MATCH
-          </span>
-          <div className="text-xl sm:text-2xl font-mono font-extrabold text-rose-400">
-            {m.within_1class_accuracy_pct}%
-          </div>
-          <div className="text-[10px] font-mono text-slate-400 mt-1">
-            Exact: {m.exact_class_accuracy_pct}% | Within 1 Cat
-          </div>
-        </div>
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5">
+        <Stat label="Mean error" value={m.mae} unit="kt" note={`(${m.mae_ci.join(' to ')})`} />
+        <Stat label="RMSE" value={m.rmse} unit="kt" note={`(${m.rmse_ci.join(' to ')}) bias ${signed(m.bias, 1)}`} />
+        <Stat label="Variance explained" value={`${Math.round(m.r2 * 100)}%`} note={`Correlation ${m.pearson_corr.toFixed(2)}`} />
+        <Stat label="Within one category" value={`${m.within_1class_accuracy_pct}%`} note={`Exact ${m.exact_class_accuracy_pct}%`} />
+        <Stat label="Truth inside 90% interval" value={`${m.interval_coverage_pct}%`} note={`${m.interval_width_kt} kt wide on average`} />
       </div>
 
-      {/* Two Column Visual Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Actual vs Predicted Scatter */}
-        <div className="lg:col-span-6 bg-meteor-900/80 border border-meteor-800 rounded-xl p-5 backdrop-blur-sm shadow-xl space-y-3">
-          <div className="flex items-center justify-between border-b border-meteor-800 pb-2.5">
-            <h3 className="font-bold text-xs font-mono uppercase tracking-wider text-white">
-              ACTUAL VS. PREDICTED INTENSITY (VMAX IN KNOTS)
-            </h3>
-            <span className="text-[11px] font-mono text-cyan-400 font-bold">R² = {m.r2}</span>
-          </div>
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <ScatterChart margin={{ top: 10, right: 10, bottom: 10, left: -20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis type="number" dataKey="actual" name="Actual" stroke="#64748b" domain={[10, 160]} />
-                <YAxis type="number" dataKey="predicted" name="Predicted" stroke="#64748b" domain={[10, 160]} />
-                <Tooltip
-                  cursor={{ strokeDasharray: '3 3' }}
-                  contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '8px' }}
-                />
-                <Scatter name="Test Samples" data={data.scatter_data} fill="#06b6d4" opacity={0.7} />
+      <div className="grid lg:grid-cols-2 gap-4">
+        <Panel title="What each part adds" subtitle="RMSE on the same test fixes. Lower is better.">
+          <ul className="space-y-3">
+            {data.ablation.map((a, i) => (
+              <li key={a.model}>
+                <div className="flex justify-between text-sm">
+                  <span className="text-slate-200">{a.model}</span>
+                  <span className="tabular-nums text-slate-100">{a.rmse} kt <span className="text-xs text-slate-400">({a.rmse_ci.join(' to ')})</span></span>
+                </div>
+                <div className="h-2 bg-well rounded mt-1">
+                  <div className="h-full rounded" style={{ width: `${(a.rmse / worst) * 100}%`, backgroundColor: i === data.ablation.length - 1 ? C.model : '#475569' }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-slate-400 mt-4">
+            The same network also reads pressure (mean error {data.structure.mslp.mae} hPa) and gale radius ({data.structure.r34.mae} nm).
+          </p>
+        </Panel>
+
+        <Panel title="Estimated against observed" subtitle={`${data.scatter_data.length} random test fixes. The line is a perfect estimate.`}>
+          <div className="h-64">
+            <ResponsiveContainer>
+              <ScatterChart margin={{ top: 4, right: 8, bottom: 16, left: -8 }}>
+                <CartesianGrid stroke={C.grid} />
+                <XAxis type="number" dataKey="actual" name="Observed" domain={[0, 180]} ticks={[0, 60, 120, 180]} unit=" kt" {...axis} label={{ value: 'Observed', position: 'insideBottom', offset: -10, fill: C.axis, fontSize: 11 }} />
+                <YAxis type="number" dataKey="predicted" name="Estimated" domain={[0, 180]} ticks={[0, 60, 120, 180]} unit=" kt" width={64} {...axis} />
+                <Tooltip {...tooltipStyle} cursor={{ stroke: C.cursor, strokeDasharray: '3 3' }} />
+                <ReferenceLine segment={[{ x: 0, y: 0 }, { x: 180, y: 180 }]} stroke={C.cursor} />
+                <Scatter data={data.scatter_data} fill={C.model} fillOpacity={0.45} isAnimationActive={false} />
               </ScatterChart>
             </ResponsiveContainer>
           </div>
-          <p className="text-[10px] font-mono text-slate-400 text-center">
-            Points clustered tightly along the 45-degree diagonal confirm balanced predictions without systematic high/low bias.
-          </p>
-        </div>
-
-        {/* Residual Error Distribution */}
-        <div className="lg:col-span-6 bg-meteor-900/80 border border-meteor-800 rounded-xl p-5 backdrop-blur-sm shadow-xl space-y-3">
-          <div className="flex items-center justify-between border-b border-meteor-800 pb-2.5">
-            <h3 className="font-bold text-xs font-mono uppercase tracking-wider text-white">
-              RESIDUAL ERROR DISTRIBUTION (PRED - ACTUAL)
-            </h3>
-            <span className="text-[11px] font-mono text-emerald-400 font-bold">Zero-Centered</span>
-          </div>
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.residual_distribution} margin={{ top: 10, right: 10, bottom: 10, left: -20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis dataKey="bin" stroke="#64748b" fontSize={9} />
-                <YAxis stroke="#64748b" fontSize={10} />
-                <Tooltip
-                  contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '8px' }}
-                />
-                <Bar dataKey="count" fill="#14b8a6" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          <p className="text-[10px] font-mono text-slate-400 text-center">
-            Gaussian bell-shaped error histogram centered at +{m.bias} kt confirms absence of major under/over-estimation drift.
-          </p>
-        </div>
+        </Panel>
       </div>
 
-      {/* MAE by Intensity & Confusion Matrix */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* MAE by Intensity Class */}
-        <div className="lg:col-span-6 bg-meteor-900/80 border border-meteor-800 rounded-xl p-5 backdrop-blur-sm shadow-xl space-y-3">
-          <div className="flex items-center justify-between border-b border-meteor-800 pb-2.5">
-            <h3 className="font-bold text-xs font-mono uppercase tracking-wider text-white">
-              MAE BY INTENSITY CLASS
-            </h3>
-            <span className="text-[11px] font-mono text-slate-400">Knots</span>
+      <Panel
+        title="Forecast error by lead time"
+        subtitle="Mean wind error. Persistence means assuming nothing changes, the baseline any forecast has to beat."
+        action={
+          <div className="flex flex-wrap gap-3">
+            <Key color={C.model} label="Chakra" />
+            <Key color={C.alt} label="Track only, no imagery" />
+            <Key color={C.baseline} label="Persistence" />
           </div>
-          <div className="h-60 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.mae_by_intensity} layout="vertical" margin={{ top: 5, right: 20, bottom: 5, left: 60 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis type="number" stroke="#64748b" fontSize={10} />
-                <YAxis type="category" dataKey="category" stroke="#94a3b8" fontSize={9} />
-                <Tooltip
-                  contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '8px' }}
-                />
-                <Bar dataKey="mae" fill="#f59e0b" radius={[0, 4, 4, 0]} />
-              </BarChart>
+        }
+      >
+        <div className="grid lg:grid-cols-2 gap-6">
+          <div className="h-60">
+            <ResponsiveContainer>
+              <LineChart data={leads} margin={{ top: 8, right: 12, bottom: 0, left: -12 }}>
+                <CartesianGrid stroke={C.grid} vertical={false} />
+                <XAxis dataKey="lead_h" tickFormatter={(h) => `+${h} h`} {...axis} />
+                <YAxis unit=" kt" width={64} domain={[0, 'auto']} {...axis} axisLine={false} />
+                <Tooltip {...tooltipStyle} labelFormatter={(h) => `+${h} h`} formatter={(v: number, n: string) => [`${v} kt`, n]} cursor={{ stroke: C.cursor }} />
+                <Line dataKey="mae_persistence" name="Persistence" stroke={C.baseline} strokeWidth={2} dot={{ r: 4, fill: C.baseline, strokeWidth: 0 }} isAnimationActive={false} />
+                <Line dataKey="mae_track_only" name="Track only" stroke={C.alt} strokeWidth={2} dot={{ r: 4, fill: C.alt, strokeWidth: 0 }} isAnimationActive={false} />
+                <Line dataKey="mae_chakra" name="Chakra" stroke={C.model} strokeWidth={2} dot={{ r: 4, fill: C.model, strokeWidth: 0 }} isAnimationActive={false} />
+              </LineChart>
             </ResponsiveContainer>
           </div>
-        </div>
-
-        {/* 7-Class Confusion Matrix */}
-        <div className="lg:col-span-6 bg-meteor-900/80 border border-meteor-800 rounded-xl p-5 backdrop-blur-sm shadow-xl space-y-3">
-          <div className="flex items-center justify-between border-b border-meteor-800 pb-2.5">
-            <h3 className="font-bold text-xs font-mono uppercase tracking-wider text-white">
-              INTENSITY CLASSIFICATION CONFUSION MATRIX
-            </h3>
-            <span className="text-[11px] font-mono text-teal-400 font-bold">7 Categories</span>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-center text-[10px] font-mono border-collapse">
-              <thead>
-                <tr className="bg-meteor-950 text-slate-400">
-                  <th className="p-2 text-left">Actual \ Pred</th>
-                  {data.confusion_matrix.classes.map((c) => (
-                    <th key={c} className="p-2">{c}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-meteor-800">
-                {data.confusion_matrix.matrix.map((row, rIdx) => (
-                  <tr key={rIdx} className="hover:bg-meteor-850/50">
-                    <td className="p-2 font-bold text-left text-slate-300">
-                      {data.confusion_matrix.classes[rIdx]}
-                    </td>
-                    {row.map((val, cIdx) => {
-                      const isDiag = rIdx === cIdx;
-                      const isNear = Math.abs(rIdx - cIdx) === 1;
-                      return (
-                        <td
-                          key={cIdx}
-                          className={`p-2 font-bold ${
-                            isDiag
-                              ? 'bg-cyan-950 text-cyan-300 border border-cyan-800'
-                              : isNear && val > 0
-                              ? 'text-slate-300'
-                              : val > 0
-                              ? 'text-slate-500'
-                              : 'text-slate-700'
-                          }`}
-                        >
-                          {val}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="text-[10px] font-mono text-slate-400 text-center">
-            Diagonal cells represent exact category predictions. Off-diagonal concentration along immediate neighbor categories indicates gradual, non-erratic boundary predictions.
-          </p>
-        </div>
-      </div>
-
-      {/* Cross-Basin Generalization & Missing-Sensor Degradation */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Cross-Basin Table */}
-        <div className="lg:col-span-6 bg-meteor-900/80 border border-meteor-800 rounded-xl p-5 backdrop-blur-sm shadow-xl space-y-3">
-          <div className="flex items-center space-x-2 border-b border-meteor-800 pb-2.5">
-            <Globe className="w-4 h-4 text-cyan-400" />
-            <h3 className="font-bold text-xs font-mono uppercase tracking-wider text-white">
-              CROSS-BASIN GENERALIZATION EVALUATION
-            </h3>
-          </div>
-          <table className="w-full text-left text-xs font-mono">
-            <thead>
-              <tr className="text-slate-400 border-b border-meteor-800">
-                <th className="py-2">Basin</th>
-                <th className="py-2">Samples</th>
-                <th className="py-2">MAE</th>
-                <th className="py-2">RMSE</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-meteor-800/60">
-              {data.performance_by_basin.map((b) => (
-                <tr key={b.basin} className="hover:bg-meteor-850/40">
-                  <td className="py-2.5 font-bold text-white">{b.basin_name} ({b.basin})</td>
-                  <td className="py-2.5 text-slate-300">{b.samples}</td>
-                  <td className="py-2.5 text-cyan-400 font-bold">{b.mae} kt</td>
-                  <td className="py-2.5 text-slate-300">{b.rmse} kt</td>
+          <table className="w-full text-sm tabular-nums text-slate-200 self-start">
+            <thead><tr><th className={th}>Lead</th><th className={th}>Chakra</th><th className={th}>Persistence</th><th className={th}>Improvement</th><th className={th}>Interval holds</th></tr></thead>
+            <tbody>
+              {leads.map((l) => (
+                <tr key={l.lead_h}>
+                  <td className={td}>+{l.lead_h} h</td>
+                  <td className={td}>{l.mae_chakra} kt</td>
+                  <td className={td}>{l.mae_persistence} kt</td>
+                  <td className={td}>{l.skill_vs_persistence_pct}% <span className="text-xs text-slate-400">({l.skill_ci.join(' to ')})</span></td>
+                  <td className={td}>{l.coverage_pct}%</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+      </Panel>
 
-        {/* Missing-Sensor Degradation Table */}
-        <div className="lg:col-span-6 bg-meteor-900/80 border border-meteor-800 rounded-xl p-5 backdrop-blur-sm shadow-xl space-y-3">
-          <div className="flex items-center space-x-2 border-b border-meteor-800 pb-2.5">
-            <Layers className="w-4 h-4 text-amber-400" />
-            <h3 className="font-bold text-xs font-mono uppercase tracking-wider text-white">
-              MISSING-SENSOR ROBUSTNESS BENCHMARK
-            </h3>
+      <div className="grid lg:grid-cols-2 gap-4">
+        <Panel title="Rapid intensification warnings" subtitle={`${ri.events} events in ${ri.samples.toLocaleString('en')} test fixes`}>
+          <div className="grid grid-cols-2 gap-2.5 mb-4">
+            <Stat label="Ranking skill (AUC)" value={ri.auc} note={`${ri.track_only.auc} without imagery. 0.5 is chance.`} />
+            <Stat label="Better than the usual rate" value={`${ri.brier_skill_pct}%`} note={`Brier skill. ${ri.track_only.brier_skill_pct}% without imagery.`} />
           </div>
-          <table className="w-full text-left text-xs font-mono">
+          <h3 className="text-xs text-slate-300 mb-1">When it said this chance, how often did it happen?</h3>
+          <table className="w-full text-sm tabular-nums text-slate-200">
+            <thead><tr><th className={th}>Forecast</th><th className={th}>Happened</th><th className={th}>Fixes</th></tr></thead>
+            <tbody>
+              {ri.reliability.map((b) => (
+                <tr key={b.forecast}><td className={td}>{(b.forecast * 100).toFixed(1)}%</td><td className={td}>{(b.observed * 100).toFixed(1)}%</td><td className={td}>{b.count.toLocaleString('en')}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </Panel>
+
+        <Panel title="Working with fewer sensors" subtitle="Measured on the full test set for every combination">
+          <div className="flex flex-wrap gap-1.5 mb-3">
+            {SENSORS.map((s) => {
+              const active = on.includes(s.code);
+              return (
+                <button
+                  key={s.code}
+                  aria-pressed={active}
+                  disabled={active && on.length === 1}
+                  onClick={() => setOn(active ? on.filter((c) => c !== s.code) : [...on, s.code])}
+                  className={`px-2.5 py-1.5 rounded text-xs border ${active ? 'bg-[#15233c] text-cyan-300 border-[#274270]' : 'bg-well text-slate-400 border-line'}`}
+                >
+                  {s.name}
+                </button>
+              );
+            })}
+          </div>
+          {subset && (
+            <div className="grid grid-cols-3 gap-2.5 mb-4">
+              <Stat label="RMSE" value={subset.rmse} unit="kt" />
+              <Stat label="Interval width" value={subset.mean_width_kt} unit="kt" />
+              <Stat label="Interval holds" value={`${subset.coverage_pct}%`} />
+            </div>
+          )}
+          <h3 className="text-xs text-slate-300 mb-1">All 15 combinations by RMSE</h3>
+          <div className="h-40">
+            <ResponsiveContainer>
+              <BarChart data={[...data.sensor_subsets].sort((a, b) => a.rmse - b.rmse)} margin={{ top: 4, right: 0, bottom: 0, left: -12 }} onClick={(e) => e?.activePayload && setOn(e.activePayload[0].payload.sensors.split('+'))}>
+                <CartesianGrid stroke={C.grid} vertical={false} />
+                <XAxis dataKey="sensors" hide />
+                <YAxis unit=" kt" width={64} {...axis} axisLine={false} />
+                <Tooltip {...tooltipStyle} cursor={{ fill: '#ffffff0d' }} formatter={(v: number) => [`${v} kt`, 'RMSE']} />
+                <Bar dataKey="rmse" radius={[4, 4, 0, 0]} isAnimationActive={false} shape={(p: any) => (
+                  <path d={`M${p.x},${p.y + p.height}v${-p.height + 3}q0,-3 3,-3h${p.width - 6}q3,0 3,3v${p.height - 3}z`} fill={p.payload.sensors === subset?.sensors ? C.model : '#3b4a68'} className="cursor-pointer" />
+                )} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Panel>
+      </div>
+
+      <div className="grid lg:grid-cols-2 gap-4">
+        <Panel title="Errors by category" subtitle="Negative bias means the model reads the storm as weaker than it was">
+          <table className="w-full text-sm tabular-nums text-slate-200">
+            <thead><tr><th className={th}>Observed category</th><th className={th}>Mean error</th><th className={th}>Bias</th><th className={th}>Fixes</th></tr></thead>
+            <tbody>
+              {data.mae_by_intensity.map((r) => (
+                <tr key={r.category}><td className={td}>{r.category}</td><td className={td}>{r.mae} kt</td><td className={td}>{signed(r.bias, 1)} kt</td><td className={td}>{r.count.toLocaleString('en')}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </Panel>
+        <Panel title="Errors by basin">
+          <table className="w-full text-sm tabular-nums text-slate-200">
+            <thead><tr><th className={th}>Basin</th><th className={th}>Mean error</th><th className={th}>RMSE</th><th className={th}>Fixes</th></tr></thead>
+            <tbody>
+              {data.performance_by_basin.map((r) => (
+                <tr key={r.basin}><td className={td}>{r.basin_name}</td><td className={td}>{r.mae} kt</td><td className={td}>{r.rmse} kt</td><td className={td}>{r.samples.toLocaleString('en')}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </Panel>
+      </div>
+
+      <Panel title="Category confusion" subtitle="Rows are the observed category and add up to 100%">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-center tabular-nums">
             <thead>
-              <tr className="text-slate-400 border-b border-meteor-800">
-                <th className="py-2">Sensor Configuration</th>
-                <th className="py-2">MAE</th>
-                <th className="py-2">RMSE</th>
-                <th className="py-2">Confidence</th>
-              </tr>
+              <tr><th className={th}>Observed</th>{data.confusion_matrix.classes.map((c) => <th key={c} className="font-normal text-xs text-slate-400 pb-2">{c}</th>)}</tr>
             </thead>
-            <tbody className="divide-y divide-meteor-800/60">
-              {data.sensor_degradation.map((s, idx) => (
-                <tr key={idx} className="hover:bg-meteor-850/40">
-                  <td className="py-2.5 font-bold text-white text-[11px]">{s.channels}</td>
-                  <td className="py-2.5 text-amber-400 font-bold">{s.mae} kt</td>
-                  <td className="py-2.5 text-slate-300">{s.rmse} kt</td>
-                  <td className="py-2.5 text-teal-300 font-semibold">{s.confidence}</td>
+            <tbody>
+              {data.confusion_matrix.matrix.map((row, i) => (
+                <tr key={i}>
+                  <td className="text-left text-slate-200 py-1 pr-3">{data.confusion_matrix.classes[i]}</td>
+                  {row.map((n, j) => {
+                    const share = rowTotals[i] ? n / rowTotals[i] : 0;
+                    return (
+                      <td key={j} className="p-0.5" title={`${n} fixes`}>
+                        <div className="rounded py-1.5" style={{ backgroundColor: `rgba(51,140,237,${share * 0.85})`, color: share > 0 ? '#e8edf5' : '#475569' }}>
+                          {n ? `${Math.round(share * 100)}%` : '·'}
+                        </div>
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </div>
+      </Panel>
     </div>
   );
 };

@@ -1,9 +1,9 @@
 @echo off
-title Cyclone Intelligence Platform - SIH
+title Chakra - Cyclone Intelligence
 color 0B
 
 echo ======================================================================
-echo    CYCLONE INTELLIGENCE PLATFORM (SIH'26)
+echo    CHAKRA - CYCLONE INTELLIGENCE
 echo    AI-Based Tropical Cyclone Identification, Classification, 
 echo    Prediction ^& Early-Warning Platform
 echo ======================================================================

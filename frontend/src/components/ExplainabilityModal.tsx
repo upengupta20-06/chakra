@@ -1,166 +1,112 @@
-import React, { useState } from 'react';
-import { ExplainabilityResult } from '../types';
-import { SourceBadge } from './SourceBadge';
-import { Brain, X, Info, Sparkles, Layers } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X } from 'lucide-react';
+import { fetchExplanation } from '../services/api';
+import { SENSORS, signed } from '../lib/format';
+import { useAsync } from '../lib/useAsync';
+import { Loading, Problem } from './Panel';
 
 interface ExplainabilityModalProps {
-  isOpen: boolean;
+  cycloneId: string;
+  at: string;
   onClose: () => void;
-  explainability: ExplainabilityResult | null;
-  isLoading: boolean;
-  onChannelChange: (channelIdx: number) => void;
-  selectedBaseChannel: number;
 }
 
-export const ExplainabilityModal: React.FC<ExplainabilityModalProps> = ({
-  isOpen,
-  onClose,
-  explainability,
-  isLoading,
-  onChannelChange,
-  selectedBaseChannel
-}) => {
-  if (!isOpen) return null;
+export const ExplainabilityModal: React.FC<ExplainabilityModalProps> = ({ cycloneId, at, onClose }) => {
+  const [base, setBase] = useState(0);
+  const { data, error, loading } = useAsync(() => fetchExplanation(cycloneId, at, base), [cycloneId, at, base]);
 
-  const channels = [
-    { idx: 0, code: 'IR1', name: 'Infrared (Thermal)' },
-    { idx: 1, code: 'WV', name: 'Water Vapor (Moisture)' },
-    { idx: 2, code: 'VIS', name: 'Visible (Reflectance)' },
-    { idx: 3, code: 'PMW', name: 'Passive Microwave' }
-  ];
+  useEffect(() => {
+    const close = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [onClose]);
+
+  const limit = data ? Math.max(1, ...data.sensors.map((s) => Math.abs(s.effect_kt))) : 1;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-meteor-900 border border-meteor-700 w-full max-w-3xl rounded-2xl overflow-hidden shadow-2xl">
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-meteor-800 flex items-center justify-between bg-meteor-950/80">
-          <div className="flex items-center space-x-3">
-            <div className="p-2 bg-cyan-950 border border-cyan-800 rounded-lg">
-              <Brain className="w-5 h-5 text-cyan-400" />
-            </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <h3 className="text-base font-bold text-white tracking-wide">
-                  WHY THIS PREDICTION? — EXPLAINABLE AI
-                </h3>
-                <SourceBadge source="[MODEL FEATURE ATTRIBUTION]" />
-              </div>
-              <p className="text-xs font-mono text-slate-400">
-                Grad-CAM spatial feature attribution & multi-sensor channel contribution
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-black/75" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Why this estimate"
+        className="bg-panel border border-line w-full max-w-3xl rounded-lg max-h-[90vh] overflow-y-auto p-5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between mb-4">
+          <div>
+            <h2 className="text-base font-semibold text-slate-100">Why this estimate</h2>
+            {data && (
+              <p className="text-sm text-slate-300 mt-1">
+                With no imagery the model would say {data.baseline_vmax} kt. What each sensor shows moves that to {data.ai_vmax} kt.
               </p>
-            </div>
+            )}
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-meteor-800 transition"
-          >
+          <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-white" aria-label="Close">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Content */}
-        <div className="p-6 space-y-6 max-h-[80vh] overflow-y-auto">
-          {isLoading ? (
-            <div className="py-16 flex flex-col items-center justify-center space-y-3">
-              <div className="w-10 h-10 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin" />
-              <p className="text-sm font-mono text-cyan-400">Computing gradient-weighted activation maps...</p>
-            </div>
-          ) : explainability ? (
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-              {/* Heatmap Overlay Display */}
-              <div className="md:col-span-6 flex flex-col items-center">
-                <div className="relative w-full max-w-[300px] aspect-square rounded-xl overflow-hidden border-2 border-meteor-700 bg-black shadow-lg">
-                  <img
-                    src={explainability.overlay_image_url}
-                    alt="Grad-CAM Overlay"
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute bottom-2 left-2 px-2 py-0.5 bg-black/80 backdrop-blur-sm border border-slate-700 rounded text-[10px] font-mono text-cyan-400">
-                    Grad-CAM + {channels[selectedBaseChannel].code}
-                  </div>
-                </div>
-
-                {/* Base channel switcher */}
-                <div className="mt-4 w-full">
-                  <span className="text-[11px] font-mono text-slate-400 uppercase tracking-wider block mb-1.5 text-center">
-                    Overlay Background Channel:
-                  </span>
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {channels.map((ch) => (
-                      <button
-                        key={ch.idx}
-                        onClick={() => onChannelChange(ch.idx)}
-                        className={`py-1 text-[11px] font-mono rounded border transition ${
-                          selectedBaseChannel === ch.idx
-                            ? 'bg-cyan-950 text-cyan-300 border-cyan-600 font-bold'
-                            : 'bg-meteor-850 text-slate-400 border-meteor-800 hover:text-slate-200'
-                        }`}
-                      >
-                        {ch.code}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+        {error ? (
+          <Problem message={error} />
+        ) : !data ? (
+          <Loading label="Re-running the model 80 times" />
+        ) : (
+          <div className={`grid md:grid-cols-2 gap-6 transition-opacity ${loading ? 'opacity-50' : ''}`}>
+            <div>
+              <h3 className="text-xs text-slate-300 mb-2">Where it looked</h3>
+              <img src={data.overlay_image_url} alt={`Occlusion map over ${data.base_channel}`} className="w-full aspect-square rounded border border-line [image-rendering:auto]" />
+              <div className="flex items-center justify-between text-xs text-slate-300 mt-2">
+                <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-sm bg-[#ff463c]" />Raises the estimate</span>
+                <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-sm bg-[#3c82ff]" />Lowers it</span>
               </div>
+              <div className="grid grid-cols-4 gap-1.5 mt-3">
+                {SENSORS.map((s, i) => (
+                  <button
+                    key={s.code}
+                    onClick={() => setBase(i)}
+                    aria-pressed={base === i}
+                    className={`py-1 text-xs rounded border ${base === i ? 'bg-[#15233c] text-cyan-300 border-[#274270]' : 'bg-well text-slate-400 border-line hover:text-slate-200'}`}
+                  >
+                    {s.code}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-              {/* Channel Contribution Breakdown & Insights */}
-              <div className="md:col-span-6 space-y-4">
-                <div className="bg-meteor-950/80 p-4 rounded-xl border border-meteor-800">
-                  <h4 className="text-xs font-mono uppercase text-slate-400 tracking-wider mb-3">
-                    Multi-Spectral Sensor Contribution
-                  </h4>
-                  <div className="space-y-3">
-                    {Object.entries(explainability.channel_contributions).map(([chan, pct]) => (
-                      <div key={chan} className="space-y-1">
-                        <div className="flex justify-between text-xs font-mono">
-                          <span className="text-slate-200 font-semibold">{chan}</span>
-                          <span className="text-cyan-400 font-bold">{pct}%</span>
-                        </div>
-                        <div className="w-full h-2 bg-meteor-800 rounded-full overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all duration-500 ${
-                              chan === 'IR1'
-                                ? 'bg-rose-500'
-                                : chan === 'WV'
-                                ? 'bg-cyan-500'
-                                : chan === 'VIS'
-                                ? 'bg-slate-300'
-                                : 'bg-amber-500'
-                            }`}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-xs text-slate-300 mb-3">Effect of each sensor, in knots</h3>
+                <div className="space-y-3">
+                  {data.sensors.map((s) => (
+                    <div key={s.code}>
+                      <div className="flex justify-between text-xs mb-1">
+                        <span className="text-slate-200">{SENSORS.find((x) => x.code === s.code)?.name}</span>
+                        <span className="tabular-nums text-slate-200">{s.observed ? `${signed(s.effect_kt, 1)} kt` : 'not observed'}</span>
                       </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Spatial Focus Insight */}
-                <div className="bg-meteor-950/80 p-4 rounded-xl border border-meteor-800 space-y-2">
-                  <div className="flex items-center space-x-2 text-xs font-mono text-cyan-400 font-semibold">
-                    <Sparkles className="w-4 h-4" />
-                    <span>Neural Network Attention Target</span>
-                  </div>
-                  <p className="text-xs text-slate-200 leading-relaxed font-sans">
-                    The model identifies the <strong className="text-white">{explainability.spatial_focus}</strong> as the primary intensity predictor, responding strongly to high thermal gradients around the inner core in the {explainability.highest_contributor} channel.
-                  </p>
+                      <div className="relative h-2 bg-well rounded">
+                        <span className="absolute left-1/2 -top-0.5 h-3 w-px bg-slate-500" />
+                        <span
+                          className="absolute h-full rounded"
+                          style={{
+                            backgroundColor: s.effect_kt >= 0 ? '#ff463c' : '#3c82ff',
+                            width: `${(Math.abs(s.effect_kt) / limit) * 50}%`,
+                            left: s.effect_kt >= 0 ? '50%' : undefined,
+                            right: s.effect_kt < 0 ? '50%' : undefined
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-            </div>
-          ) : (
-            <p className="text-center text-slate-400 font-mono text-xs">No explainability data available.</p>
-          )}
-
-          {/* Disclaimer Footer */}
-          {explainability && (
-            <div className="p-3 bg-amber-950/30 border border-amber-800/50 rounded-lg flex items-start space-x-2.5">
-              <Info className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-              <p className="text-[11px] font-mono text-amber-300/90 leading-relaxed">
-                {explainability.disclaimer}
+              <p className="text-sm text-slate-200">
+                Hiding the most influential patch, about {data.peak_distance_km} km from the centre, changes the estimate by{' '}
+                {Math.abs(data.peak_effect_kt)} kt.
               </p>
+              <p className="text-xs text-slate-400">{data.methodology} {data.disclaimer}</p>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

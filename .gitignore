@@ -25,3 +25,8 @@ check_log.txt
 # OS files
 .DS_Store
 Thumbs.db
+# Full training archive (rebuild with chakra_ml.build_dataset)
+data/full/
+models/embeddings.npy
+.pytest_cache/
+.ruff_cache/

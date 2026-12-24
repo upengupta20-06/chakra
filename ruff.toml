@@ -1,0 +1,8 @@
+line-length = 130
+target-version = "py310"
+src = ["backend", "ml"]
+
+[lint]
+select = ["E", "F", "I", "B"]
+# B019: the archive is a process-wide singleton, so caching its methods cannot leak
+ignore = ["B905", "B019"]

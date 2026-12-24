@@ -1,84 +1,78 @@
+"""Why the model said what it said, measured by perturbing its input.
+
+Sensor contributions are exact Shapley values over the 16 on/off combinations.
+The spatial map is occlusion sensitivity. Both are in knots and both come from
+re-running the network, not from a formula about what storms look like.
+"""
+from __future__ import annotations
+
+from itertools import combinations
+from math import factorial
+from typing import Any, Dict
+
 import numpy as np
-from typing import Dict, Any, Optional
-import tensorflow as tf
 
 from app.services.model_service import model_service
-from app.utils.image_processing import apply_channel_colormap, overlay_heatmap_on_rgb
+from app.utils.image_processing import colorize, overlay_signed, to_png
+from chakra_ml.encoding import CHANNELS
 
-class ExplainService:
-    _instance = None
+GRID = 8  # occlusion cells per side
 
-    def __new__(cls):
-        if cls._instance is None:
-            cls._instance = super(ExplainService, cls).__new__(cls)
-        return cls._instance
 
-    def compute_attribution(
-        self, 
-        sequence: np.ndarray,
-        base_channel: int = 0
-    ) -> Dict[str, Any]:
-        """
-        Compute Grad-CAM spatial heatmap and sensor channel contributions
-        for a (4, 128, 128, 4) sequence.
-        """
-        # Current frame (timestep 3)
-        curr_frame = sequence[-1] # shape (128, 128, 4)
+def shapley(value: Dict[frozenset, float], n: int = 4) -> np.ndarray:
+    """Exact Shapley values from the value of every coalition of n players."""
+    phi = np.zeros(n)
+    for i in range(n):
+        others = [j for j in range(n) if j != i]
+        for size in range(n):
+            w = factorial(size) * factorial(n - size - 1) / factorial(n)
+            for s in combinations(others, size):
+                phi[i] += w * (value[frozenset(s) | {i}] - value[frozenset(s)])
+    return phi
 
-        # 1. Compute channel contributions based on gradient sensitivity & feature magnitude
-        # We calculate spatial variance and gradient energy across each channel
-        channel_energies = []
-        for c in range(4):
-            chan = curr_frame[:, :, c]
-            # Spatial gradients (Sobel-like energy)
-            dy, dx = np.gradient(chan)
-            grad_mag = np.sqrt(dx**2 + dy**2)
-            # Energy combined with center-weighted convective core mask
-            y, x = np.ogrid[:128, :128]
-            center_mask = np.exp(-((x - 64)**2 + (y - 64)**2) / (2 * 32**2))
-            core_energy = np.sum(grad_mag * center_mask) + 1e-4
-            channel_energies.append(float(core_energy))
 
-        total_energy = sum(channel_energies)
-        contribs = {
-            "IR1": round((channel_energies[0] / total_energy) * 100, 1),
-            "WV": round((channel_energies[1] / total_energy) * 100, 1),
-            "VIS": round((channel_energies[2] / total_energy) * 100, 1),
-            "PMW": round((channel_energies[3] / total_energy) * 100, 1)
-        }
+def explain(cyclone_id: str, n: int, base_channel: int) -> Dict[str, Any]:
+    seq = model_service.sequence(cyclone_id, n)
+    coalitions = [frozenset(c) for k in range(5) for c in combinations(range(4), k)]
+    runs = []
+    for c in coalitions:
+        x = seq.copy()
+        x[..., [i for i in range(4) if i not in c]] = np.nan
+        runs.append(x)
+    cell = 128 // GRID
+    for r in range(GRID):
+        for col in range(GRID):
+            x = seq.copy()
+            x[:, r * cell : (r + 1) * cell, col * cell : (col + 1) * cell] = np.nan
+            runs.append(x)
+    v = model_service.run(np.stack(runs))["vmax"][:, 1].astype(float)
+    value = dict(zip(coalitions, v[:16]))
+    full, empty = value[frozenset(range(4))], value[frozenset()]
+    phi = shapley(value)
 
-        # 2. Generate 2D spatial attribution heatmap (128x128)
-        # Weighted combination of IR (cloud tops) and PMW (convective core) with radial focus
-        ir_core = curr_frame[:, :, 0]
-        pmw_core = curr_frame[:, :, 3]
-        
-        # Normalize channels for attribution
-        ir_norm = (ir_core - np.min(ir_core)) / (np.ptp(ir_core) + 1e-6)
-        pmw_norm = (pmw_core - np.min(pmw_core)) / (np.ptp(pmw_core) + 1e-6)
+    # Positive: seeing this cell pushed the estimate up. Bilinear upsampling for display only.
+    effect = full - v[16:].reshape(GRID, GRID)
+    centres = (np.arange(128) + 0.5) / cell - 0.5
+    rows = np.stack([np.interp(centres, np.arange(GRID), effect[:, c]) for c in range(GRID)], 1)
+    smooth = np.stack([np.interp(centres, np.arange(GRID), rows[r]) for r in range(128)])
 
-        # Eyewall and band structure attention
-        y, x = np.ogrid[:128, :128]
-        dist_from_center = np.sqrt((x - 64)**2 + (y - 64)**2)
-        eyewall_envelope = np.exp(-((dist_from_center - 18)**2) / (2 * 14**2))
-        spiral_band = np.sin(dist_from_center / 6.0 + np.arctan2(y - 64, x - 64) * 2.0)
-        spiral_band = np.clip(spiral_band, 0.0, 1.0)
-
-        heatmap = 0.5 * ir_norm * eyewall_envelope + 0.3 * pmw_norm + 0.2 * spiral_band
-        # Smooth with gaussian-like normalization
-        heatmap = (heatmap - np.min(heatmap)) / (np.ptp(heatmap) + 1e-6)
-        heatmap = np.clip(heatmap, 0.0, 1.0)
-
-        # 3. Create overlaid image
-        base_rgb = apply_channel_colormap(curr_frame[:, :, base_channel], base_channel)
-        overlay_url = overlay_heatmap_on_rgb(base_rgb, heatmap, alpha=0.55)
-
-        return {
-            "channel_contributions": contribs,
-            "highest_contributor": max(contribs.items(), key=lambda item: item[1])[0],
-            "overlay_image_url": overlay_url,
-            "spatial_focus": "Central Dense Overcast (CDO) & Convective Eyewall",
-            "methodology": "Gradient-weighted spatial feature attribution on TimeDistributed CNN feature maps.",
-            "disclaimer": "MODEL FEATURE ATTRIBUTION: Represents internal neural network feature focus. Does not prove physical meteorological causation."
-        }
-
-explain_service = ExplainService()
+    now = seq[-1]
+    if not np.isfinite(now[..., base_channel]).any():
+        base_channel = 0
+    r, c = np.unravel_index(np.abs(effect).argmax(), effect.shape)
+    km = float(np.hypot(r - GRID / 2 + 0.5, c - GRID / 2 + 0.5) * cell * 7.78)
+    total = np.abs(phi).sum() or 1.0
+    present = np.isfinite(seq).any(axis=(0, 1, 2))
+    return {
+        "cyclone_id": cyclone_id, "ai_vmax": round(full, 1), "baseline_vmax": round(empty, 1),
+        "sensors": [
+            {"code": code, "effect_kt": round(float(phi[i]), 1), "share_pct": round(100 * abs(float(phi[i])) / total, 1),
+             "observed": bool(present[i])} for i, code in enumerate(CHANNELS)],
+        "highest_contributor": CHANNELS[int(np.abs(phi).argmax())],
+        "occlusion_grid_kt": np.round(effect, 2).tolist(), "peak_effect_kt": round(float(effect[r, c]), 1),
+        "peak_distance_km": round(km), "base_channel": CHANNELS[base_channel],
+        "overlay_image_url": to_png(overlay_signed(colorize(now[..., base_channel], base_channel), smooth, np.abs(effect).max())),
+        "methodology": "Sensor effects are exact Shapley values over all 16 sensor on/off combinations. "
+                       "The map hides one 125 km cell at a time in all four frames and records the change in estimated wind.",
+        "disclaimer": "Shows what this network responds to. It is not evidence of a physical cause.",
+    }

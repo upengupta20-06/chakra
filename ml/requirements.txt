@@ -1,0 +1,7 @@
+tensorflow>=2.16
+tf2onnx>=1.16
+onnxruntime>=1.18
+h5py>=3.10
+numpy>=1.26
+pandas>=2.1
+scikit-learn>=1.4

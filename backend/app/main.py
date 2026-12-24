@@ -1,65 +1,45 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from typing import Dict, Any
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.staticfiles import StaticFiles
 
-from app.config import settings
-from app.api.cyclones import router as cyclones_router
-from app.api.predict import router as predict_router
-from app.api.explain import router as explain_router
-from app.api.performance import router as performance_router
-from app.api.alerts import router as alerts_router
-from app.api.noaa import router as noaa_router
+from app.api import alerts, cyclones, explain, performance, predict
+from app.config import ROOT, settings
+from app.services.archive import archive
+from app.services.model_service import model_service
+from app.services.similarity_service import similarity_service
 
+VERSION = "2.0.0"
 app = FastAPI(
-    title="Cyclone Intelligence Platform API",
-    description="AI-Based Tropical Cyclone Identification, Classification, Prediction & Early-Warning Platform for SIH.",
-    version="1.0.0"
+    title="Chakra API",
+    description="Tropical cyclone intensity, short-range forecasts and explanations from satellite imagery.",
+    version=VERSION,
 )
+app.add_middleware(CORSMiddleware, allow_origins=settings.CORS_ORIGINS, allow_methods=["GET", "POST"], allow_headers=["*"])
+app.add_middleware(GZipMiddleware, minimum_size=1024)
+for module in (cyclones, predict, explain, performance, alerts):
+    app.include_router(module.router, prefix="/api")
 
-# CORS configuration for development and local frontend
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-# Mount API routers under /api
-app.include_router(cyclones_router, prefix="/api")
-app.include_router(predict_router, prefix="/api")
-app.include_router(explain_router, prefix="/api")
-app.include_router(performance_router, prefix="/api")
-app.include_router(alerts_router, prefix="/api")
-app.include_router(noaa_router, prefix="/api")
 
 @app.get("/api/health", tags=["System"])
-def health_check() -> Dict[str, Any]:
+def health():
+    return {"status": "healthy", "version": VERSION}
+
+
+@app.get("/api/status", tags=["System"])
+def status():
+    """What is loaded. Paths are left out: this endpoint is public."""
+    m = archive.meta
     return {
-        "status": "healthy",
-        "service": "Cyclone Intelligence Platform",
-        "version": "1.0.0"
+        "version": VERSION, "model": model_service.kind, "model_message": model_service.reason or None,
+        "frame_step_hours": model_service.step_hours, "storms": len(archive.storms), "fixes": int(len(m)),
+        "first_time": m["time"].min().isoformat() if len(m) else None,
+        "last_time": m["time"].max().isoformat() if len(m) else None,
+        "imagery": archive.images is not None, "analog_library": similarity_service.db is not None,
     }
 
-@app.get("/api/data-status", tags=["System"])
-def data_status() -> Dict[str, Any]:
-    """
-    Report the status of connected datasets (TCIR, HDF5, CSV, NOAA) and AI models.
-    """
-    summary = settings.get_status_summary()
-    return {
-        "system": "Cyclone Intelligence Platform",
-        "configuration": summary,
-        "active_layers": {
-            "tcir_satellite_imagery": "Connected" if summary["h5_data_found"] else "Unavailable (Demo fallback)",
-            "tcir_metadata": "Connected" if summary["metadata_found"] else "Unavailable",
-            "spatiotemporal_ai_model": "Loaded" if summary["model_found"] else "Offline fallback",
-            "offline_test_eval": "Available" if summary["test_predictions_found"] else "Reference mode",
-            "noaa_adt_hursat_layer": "Connected" if summary["noaa_layer_connected"] else "Not connected (Optional layer)",
-            "live_windy_layer": "Connected (External Web/Radar)"
-        }
-    }
 
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run("main:app", host=settings.BACKEND_HOST, port=settings.BACKEND_PORT, reload=True)
+# In the container the built frontend is served by the same process
+_dist = ROOT / "frontend" / "dist"
+if _dist.is_dir():
+    app.mount("/", StaticFiles(directory=_dist, html=True), name="frontend")

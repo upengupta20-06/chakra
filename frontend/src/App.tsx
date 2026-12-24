@@ -1,157 +1,98 @@
-import React, { useState, useEffect } from 'react';
-import { CycloneSummary, CycloneDetail, Alert } from './types';
-import { fetchCyclones, fetchCycloneDetail, fetchActiveAlerts } from './services/api';
-import { Navbar, NavTab } from './components/Navbar';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Navbar, NavTab, TABS } from './components/Navbar';
+import { Loading, Problem } from './components/Panel';
+import { stormTitle } from './lib/format';
+import { useAsync } from './lib/useAsync';
 import { DashboardPage } from './pages/DashboardPage';
-import { CycloneDetailPage } from './pages/CycloneDetailPage';
-import { LiveWindyPage } from './pages/LiveWindyPage';
-import { DataExplorerPage } from './pages/DataExplorerPage';
-import { PerformancePage } from './pages/PerformancePage';
-import { ResearchPage } from './pages/ResearchPage';
+import { fetchAlerts, fetchCyclones, fetchDetail, fetchStatus } from './services/api';
 
-export function App() {
-  const [currentTab, setCurrentTab] = useState<NavTab>('dashboard');
-  const [cyclones, setCyclones] = useState<CycloneSummary[]>([]);
-  const [alerts, setAlerts] = useState<Alert[]>([]);
-  const [selectedCycloneId, setSelectedCycloneId] = useState<string>('');
-  const [selectedCycloneDetail, setSelectedCycloneDetail] = useState<CycloneDetail | null>(null);
+// Charts are heavy: load them with the pages that use them
+const CycloneDetailPage = lazy(() => import('./pages/CycloneDetailPage').then((m) => ({ default: m.CycloneDetailPage })));
+const PerformancePage = lazy(() => import('./pages/PerformancePage').then((m) => ({ default: m.PerformancePage })));
+const DataExplorerPage = lazy(() => import('./pages/DataExplorerPage').then((m) => ({ default: m.DataExplorerPage })));
+const LiveWindyPage = lazy(() => import('./pages/LiveWindyPage').then((m) => ({ default: m.LiveWindyPage })));
+const ResearchPage = lazy(() => import('./pages/ResearchPage').then((m) => ({ default: m.ResearchPage })));
 
-  const [isLoadingRoster, setIsLoadingRoster] = useState<boolean>(true);
-  const [isLoadingDetail, setIsLoadingDetail] = useState<boolean>(false);
+interface Route {
+  tab: NavTab;
+  id?: string;
+  at?: string;
+}
 
-  // Initial load: Fetch cyclones & alerts
+/** #/detail/AL142024/2024-10-07T18:00:00 : any moment of any storm can be linked to. */
+const parse = (): Route => {
+  const [tab, id, at] = window.location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+  return { tab: tab in TABS ? (tab as NavTab) : 'dashboard', id: id || undefined, at: at || undefined };
+};
+const href = ({ tab, id, at }: Route) => `#/${[tab, id, at].filter(Boolean).join('/')}`;
+
+export default function App() {
+  const [route, setRoute] = useState<Route>(parse);
+  const roster = useAsync(fetchCyclones, []);
+  const alerts = useAsync(fetchAlerts, []);
+  const status = useAsync(fetchStatus, []);
+  const cyclones = roster.data?.cyclones ?? [];
+
+  const [last, setLast] = useState<{ id: string; at?: string }>();
+  const id = route.tab === 'detail' ? route.id ?? last?.id ?? cyclones[0]?.cyclone_id : undefined;
+  const at = route.id ? route.at : last?.at;
+  const detail = useAsync(() => (id ? fetchDetail(id, at) : Promise.resolve(null)), [id, at]);
+
   useEffect(() => {
-    async function init() {
-      setIsLoadingRoster(true);
-      try {
-        const [cycRes, alertRes] = await Promise.all([
-          fetchCyclones({ limit: 100 }),
-          fetchActiveAlerts()
-        ]);
-        setCyclones(cycRes.cyclones);
-        setAlerts(alertRes.alerts);
-
-        // Select the first cyclone by default
-        if (cycRes.cyclones.length > 0) {
-          const firstId = cycRes.cyclones[0].cyclone_id;
-          setSelectedCycloneId(firstId);
-        }
-      } catch (err) {
-        console.error('Failed to initialize app data:', err);
-      } finally {
-        setIsLoadingRoster(false);
-      }
-    }
-
-    init();
+    const sync = () => setRoute(parse());
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
   }, []);
-
-  // Fetch detail when selectedCycloneId changes
   useEffect(() => {
-    if (!selectedCycloneId) return;
+    if (id) setLast({ id, at });
+  }, [id, at]);
 
-    let isMounted = true;
-    async function loadDetail() {
-      setIsLoadingDetail(true);
-      try {
-        const detail = await fetchCycloneDetail(selectedCycloneId);
-        if (isMounted) {
-          setSelectedCycloneDetail(detail);
-        }
-      } catch (err) {
-        console.error(`Failed to load detail for ${selectedCycloneId}:`, err);
-      } finally {
-        if (isMounted) setIsLoadingDetail(false);
-      }
-    }
-
-    loadDetail();
-    return () => {
-      isMounted = false;
-    };
-  }, [selectedCycloneId]);
-
-  // Handle selecting a cyclone
-  const handleSelectCyclone = (cycloneId: string) => {
-    setSelectedCycloneId(cycloneId);
-    setCurrentTab('detail');
+  const open = useCallback((storm: string, time?: string) => {
+    window.location.hash = href({ tab: 'detail', id: storm, at: time });
+    window.scrollTo({ top: 0 });
+  }, []);
+  // Replay steps replace the address so Back leaves the storm instead of undoing each step
+  const seek = useCallback((time: string) => {
+    if (!id) return;
+    window.history.replaceState(null, '', href({ tab: 'detail', id, at: time }));
+    setRoute(parse());
+  }, [id]);
+  const select = (tab: NavTab) => {
+    window.location.hash = href({ tab });
   };
 
+  const storm = detail.data?.cyclone_id === id ? detail.data : null;
+  const lastSummary = cyclones.find((c) => c.cyclone_id === last?.id);
+
   return (
-    <div className="min-h-screen flex flex-col bg-meteor-950 text-slate-100 font-sans">
-      {/* Navigation Header */}
-      <Navbar
-        currentTab={currentTab}
-        onSelectTab={setCurrentTab}
-        activeAlertsCount={alerts.length}
-        selectedCycloneId={selectedCycloneId}
-      />
-
-      {/* Main Page Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-        {currentTab === 'dashboard' && (
-          <DashboardPage
-            cyclones={cyclones}
-            alerts={alerts}
-            isLoading={isLoadingRoster}
-            onSelectCyclone={handleSelectCyclone}
-          />
-        )}
-
-        {currentTab === 'detail' && (
-          selectedCycloneDetail ? (
-            <CycloneDetailPage
-              cycloneDetail={selectedCycloneDetail}
-              onBack={() => setCurrentTab('dashboard')}
-              onSelectCyclone={handleSelectCyclone}
-            />
-          ) : (
-            <div className="py-24 flex flex-col items-center justify-center space-y-3">
-              <div className="w-10 h-10 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin" />
-              <p className="text-sm font-mono text-cyan-400">Loading cyclone intelligence package...</p>
-            </div>
-          )
-        )}
-
-        {currentTab === 'windy' && (
-          <LiveWindyPage
-            selectedLatitude={selectedCycloneDetail?.current_latitude || 22.0}
-            selectedLongitude={selectedCycloneDetail?.current_longitude || -50.0}
-            selectedCycloneId={selectedCycloneId}
-          />
-        )}
-
-        {currentTab === 'explorer' && (
-          <DataExplorerPage
-            cyclones={cyclones}
-            onSelectCyclone={handleSelectCyclone}
-          />
-        )}
-
-        {currentTab === 'performance' && (
-          <PerformancePage />
-        )}
-
-        {currentTab === 'research' && (
-          <ResearchPage />
+    <div className="min-h-screen flex flex-col">
+      <Navbar tab={route.tab} stormLabel={lastSummary && stormTitle(lastSummary)} onSelect={select} />
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-5">
+        {roster.error ? (
+          <Problem message={roster.error} className="h-96" />
+        ) : (
+          <Suspense fallback={<Loading className="h-96" />}>
+            {route.tab === 'dashboard' && (
+              <DashboardPage cyclones={cyclones} alerts={alerts.data?.alerts ?? []} status={status.data} isLoading={roster.loading} onOpen={open} />
+            )}
+            {route.tab === 'detail' &&
+              (storm ? (
+                <CycloneDetailPage key={storm.cyclone_id} storm={storm} onBack={() => select('dashboard')} onSeek={seek} onSelectCyclone={open} />
+              ) : detail.error ? (
+                <Problem message={detail.error} className="h-96" />
+              ) : (
+                <Loading label="Loading storm" className="h-96" />
+              ))}
+            {route.tab === 'explorer' && <DataExplorerPage cyclones={cyclones} onSelectCyclone={open} />}
+            {route.tab === 'performance' && <PerformancePage />}
+            {route.tab === 'research' && <ResearchPage />}
+            {route.tab === 'windy' && <LiveWindyPage />}
+          </Suspense>
         )}
       </main>
-
-      {/* Footer */}
-      <footer className="bg-[#080c14] border-t border-[#1b253b] py-4 text-center text-xs font-mono text-slate-500">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-1">
-          <div className="flex items-center justify-center space-x-2 text-slate-400 font-semibold">
-            <span>Cyclone Intelligence System</span>
-            <span>·</span>
-            <span className="text-cyan-400">Operational Meteorological Workstation</span>
-          </div>
-          <p className="text-slate-600 text-[11px]">
-            Multi-Source Satellite Spatiotemporal Modeling (TCIR) · NOAA ADT-HURSAT Reference Layer · ECMWF Atmospheric Streamlines
-          </p>
-        </div>
+      <footer className="border-t border-line py-4 px-4 text-center text-xs text-slate-400">
+        Satellite data and best tracks from NOAA. Research project, not an official warning service.
       </footer>
     </div>
   );
 }
-
-export default App;

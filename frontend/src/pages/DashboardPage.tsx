@@ -1,248 +1,115 @@
-import React, { useState, useMemo } from 'react';
-import { CycloneSummary, Alert } from '../types';
-import { CycloneMap } from '../maps/CycloneMap';
+import React, { useMemo, useState } from 'react';
+import { Search } from 'lucide-react';
+import { Alert, CycloneSummary, SystemStatus } from '../types';
 import { AlertBanner } from '../components/AlertBanner';
-import { SourceBadge } from '../components/SourceBadge';
-import { 
-  Activity, 
-  Wind, 
-  Zap, 
-  Search, 
-  ArrowUpRight,
-  Compass,
-  MapPin,
-  SlidersHorizontal,
-  ChevronRight
-} from 'lucide-react';
+import { Loading, Panel, Stat } from '../components/Panel';
+import { CycloneMap } from '../maps/CycloneMap';
+import { BASINS, fmtDay, stormTitle } from '../lib/format';
 
 interface DashboardPageProps {
   cyclones: CycloneSummary[];
   alerts: Alert[];
+  status: SystemStatus | null;
   isLoading: boolean;
-  onSelectCyclone: (cycloneId: string) => void;
+  onOpen: (id: string, at?: string) => void;
 }
 
-export const DashboardPage: React.FC<DashboardPageProps> = ({
-  cyclones,
-  alerts,
-  isLoading,
-  onSelectCyclone
-}) => {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedBasin, setSelectedBasin] = useState('ALL');
-  const [sortBy, setSortBy] = useState<'vmax' | 'time' | 'ri'>('vmax');
+const SORTS = { wind: 'Strongest', recent: 'Latest', ri: 'Rapid first' } as const;
 
-  // Filtered and sorted cyclone roster
-  const filteredCyclones = useMemo(() => {
+export const DashboardPage: React.FC<DashboardPageProps> = ({ cyclones, alerts, status, isLoading, onOpen }) => {
+  const [query, setQuery] = useState('');
+  const [basin, setBasin] = useState('ALL');
+  const [sort, setSort] = useState<keyof typeof SORTS>('wind');
+  const basins = useMemo(() => ['ALL', ...new Set(cyclones.map((c) => c.basin))], [cyclones]);
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
     return cyclones
-      .filter((c) => {
-        const matchesBasin = selectedBasin === 'ALL' || c.basin.toUpperCase() === selectedBasin.toUpperCase();
-        const matchesSearch =
-          c.cyclone_id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          c.basin.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          c.intensity_class.toLowerCase().includes(searchQuery.toLowerCase());
-        return matchesBasin && matchesSearch;
-      })
-      .sort((a, b) => {
-        if (sortBy === 'vmax') return b.peak_vmax - a.peak_vmax;
-        if (sortBy === 'ri') return (b.is_ri ? 1 : 0) - (a.is_ri ? 1 : 0);
-        return new Date(b.end_time).getTime() - new Date(a.end_time).getTime();
-      });
-  }, [cyclones, selectedBasin, searchQuery, sortBy]);
+      .filter((c) => basin === 'ALL' || c.basin === basin)
+      .filter((c) => `${c.name ?? ''} ${c.cyclone_id} ${c.season} ${BASINS[c.basin] ?? ''}`.toLowerCase().includes(q))
+      .sort((a, b) =>
+        sort === 'recent' ? b.end_time.localeCompare(a.end_time)
+          : sort === 'ri' ? Number(b.had_ri) - Number(a.had_ri) || b.peak_vmax - a.peak_vmax
+            : b.peak_vmax - a.peak_vmax);
+  }, [cyclones, basin, query, sort]);
 
-  // Global KPIs
-  const strongestCyclone = useMemo(() => {
-    if (!cyclones.length) return null;
-    return [...cyclones].sort((a, b) => b.peak_vmax - a.peak_vmax)[0];
-  }, [cyclones]);
-
-  const riCount = useMemo(() => {
-    return cyclones.filter((c) => c.is_ri).length;
-  }, [cyclones]);
+  const strongest = cyclones[0];
 
   return (
-    <div className="space-y-4 pb-12 animate-fadeIn">
-      {/* Operational Telemetry Summary Strip */}
-      <div className="bg-[#0b101b] border border-[#1b253b] rounded-lg p-3.5 flex flex-wrap items-center justify-between gap-4 text-xs font-mono">
-        <div className="flex items-center space-x-3">
-          <div className="flex items-center space-x-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span className="text-slate-100 font-bold uppercase tracking-wider">
-              OPERATIONS DESK: GLOBAL BASIN SURVEILLANCE
-            </span>
-          </div>
-          <span className="text-slate-600">|</span>
-          <span className="text-slate-400">Coverage: ATLN · EPAC · WPAC</span>
-        </div>
-
-        <div className="flex items-center space-x-4">
-          <div>
-            <span className="text-slate-500">Tracked Records: </span>
-            <span className="text-slate-200 font-bold">{cyclones.length} Systems</span>
-          </div>
-          <span className="text-slate-700">·</span>
-          <div>
-            <span className="text-slate-500">Max Intensity: </span>
-            <span className="text-rose-400 font-bold">
-              {strongestCyclone ? `${strongestCyclone.peak_vmax} kt` : '168 kt'}
-            </span>
-          </div>
-          <span className="text-slate-700">·</span>
-          <div>
-            <span className="text-slate-500">Rapid Intensification Watch: </span>
-            <span className="text-amber-400 font-bold">{riCount} Systems</span>
-          </div>
-        </div>
+    <div className="space-y-4 pb-12">
+      <div>
+        <h1 className="text-xl font-semibold text-slate-100">Storm archive</h1>
+        <p className="text-sm text-slate-400 mt-1">Pick a storm to replay it hour by hour, with the model seeing only what was known at the time.</p>
       </div>
 
-      {/* Advisories & Alerts Banner */}
-      <AlertBanner alerts={alerts} onSelectCyclone={onSelectCyclone} />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <Stat label="Storms" value={cyclones.length || '–'} note={status?.first_time ? `${status.first_time.slice(0, 4)} to ${status.last_time?.slice(0, 4)}` : undefined} />
+        <Stat label="Six-hourly fixes with imagery" value={status ? status.fixes.toLocaleString('en') : '–'} note="Four sensors each" />
+        <Stat label="Strongest" value={strongest ? strongest.peak_vmax : '–'} unit="kt" note={strongest ? `${stormTitle(strongest)} ${strongest.season}` : undefined} />
+        <Stat label="Intensified rapidly" value={cyclones.filter((c) => c.had_ri).length} note="+30 kt or more in 24 h" />
+      </div>
 
-      {/* Main Meteorological Console: Split Map & Storm Roster */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        
-        {/* Left Column: Interactive Basin Chart / Map */}
-        <div className="lg:col-span-8 space-y-2">
-          <div className="flex items-center justify-between px-1">
-            <div className="flex items-center space-x-2 text-xs font-mono">
-              <Compass className="w-3.5 h-3.5 text-cyan-400" />
-              <span className="font-bold text-slate-200 uppercase tracking-wide">
-                GLOBAL BASIN SYNOPTIC DISPLAY
-              </span>
-            </div>
-            <SourceBadge source="[TCIR ARCHIVE + NOAA BEST TRACK]" />
-          </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="relative">
+          <span className="sr-only">Search storms</span>
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Name, id or year"
+            className="pl-8 pr-3 py-1.5 w-52 bg-well border border-line rounded text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-600"
+          />
+        </label>
+        {basins.map((b) => (
+          <button
+            key={b}
+            onClick={() => setBasin(b)}
+            aria-pressed={basin === b}
+            className={`px-2.5 py-1.5 rounded text-xs border ${basin === b ? 'bg-[#15233c] text-cyan-300 border-[#274270]' : 'bg-well text-slate-300 border-line hover:text-white'}`}
+          >
+            {b === 'ALL' ? 'All basins' : BASINS[b] ?? b}
+          </button>
+        ))}
+      </div>
 
-          <div className="h-[520px] rounded-lg overflow-hidden border border-[#1b253b] bg-[#070a10]">
-            <CycloneMap
-              cyclones={filteredCyclones}
-              onSelectCyclone={onSelectCyclone}
-              activeBasin={selectedBasin}
-              onSelectBasin={setSelectedBasin}
-            />
-          </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="lg:col-span-8 h-[520px]">
+          <CycloneMap cyclones={shown} onSelectCyclone={onOpen} />
         </div>
-
-        {/* Right Column: Storm Advisory Roster */}
-        <div className="lg:col-span-4 bg-[#0b101b] border border-[#1b253b] rounded-lg p-3.5 space-y-3">
-          
-          <div className="flex items-center justify-between border-b border-[#1b253b] pb-2.5">
-            <div>
-              <h3 className="font-bold text-xs font-mono text-slate-100 uppercase tracking-wider">
-                STORM ADVISORIES ({filteredCyclones.length})
-              </h3>
-              <p className="text-[10px] font-mono text-slate-500">
-                Select a system to inspect multi-spectral imagery
-              </p>
-            </div>
-            <SourceBadge source="[BEST TRACK]" />
-          </div>
-
-          {/* Search and Basin Filters */}
-          <div className="space-y-2">
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2.5" />
-              <input
-                type="text"
-                placeholder="Search Storm ID or Basin..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 bg-[#070b13] border border-[#1b253b] rounded text-xs font-mono text-white placeholder-slate-600 focus:outline-none focus:border-cyan-600"
-              />
-            </div>
-
-            <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
-              <span>Sort:</span>
-              <div className="flex space-x-1">
-                {(['vmax', 'ri', 'time'] as const).map((s) => (
-                  <button
-                    key={s}
-                    onClick={() => setSortBy(s)}
-                    className={`px-2 py-0.5 rounded border text-[10px] ${
-                      sortBy === s
-                        ? 'bg-[#15233c] text-cyan-300 border-[#274270] font-bold'
-                        : 'bg-[#070b13] text-slate-500 border-[#1b253b]'
-                    }`}
-                  >
-                    {s === 'vmax' ? 'Wind Speed' : s === 'ri' ? 'RI Active' : 'Date'}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Storm Advisory Card List */}
-          <div className="space-y-2 max-h-[430px] overflow-y-auto pr-1">
-            {isLoading ? (
-              <div className="py-12 flex flex-col items-center justify-center space-y-2">
-                <div className="w-6 h-6 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin" />
-                <p className="text-xs font-mono text-slate-500">Loading storm records...</p>
-              </div>
-            ) : filteredCyclones.length > 0 ? (
-              filteredCyclones.map((c) => (
-                <div
-                  key={c.cyclone_id}
-                  onClick={() => onSelectCyclone(c.cyclone_id)}
-                  className="bg-[#070b13] border border-[#182133] hover:border-[#2a3c5e] p-2.5 rounded transition cursor-pointer group"
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <div className="flex items-center space-x-2">
-                      <span className="font-mono font-bold text-xs text-slate-100 group-hover:text-cyan-300 transition">
-                        #{c.cyclone_id}
-                      </span>
-                      <span className="text-[9px] font-mono px-1 py-0.2 bg-[#121b2d] text-slate-300 rounded border border-[#1c2944]">
-                        {c.basin}
-                      </span>
-                      {c.is_ri && (
-                        <span className="text-[9px] font-mono font-bold px-1 py-0.2 bg-red-950 text-red-400 border border-red-800 rounded">
-                          RI WATCH
-                        </span>
-                      )}
-                    </div>
-                    <span
-                      className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded border"
-                      style={{
-                        backgroundColor: `${c.intensity_color}15`,
-                        color: c.intensity_color,
-                        borderColor: `${c.intensity_color}40`
-                      }}
-                    >
-                      {c.intensity_short} · {c.current_vmax} kt
+        <Panel
+          title={`Storms (${shown.length})`}
+          className="lg:col-span-4 h-[520px] flex flex-col"
+          action={
+            <select value={sort} onChange={(e) => setSort(e.target.value as keyof typeof SORTS)} aria-label="Sort storms" className="bg-well border border-line rounded text-xs text-slate-300 px-2 py-1">
+              {Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          }
+        >
+          {isLoading ? (
+            <Loading />
+          ) : (
+            <ul className="space-y-1.5 overflow-y-auto pr-1 flex-1 min-h-0">
+              {shown.map((c) => (
+                <li key={c.cyclone_id}>
+                  <button onClick={() => onOpen(c.cyclone_id)} className="w-full text-left bg-well border border-line hover:border-[#2f436b] p-2.5 rounded flex items-center justify-between gap-2">
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-slate-100 truncate">{stormTitle(c)} <span className="font-normal text-slate-400">{c.season}</span></span>
+                      <span className="block text-xs text-slate-400">{BASINS[c.basin] ?? c.basin}, {fmtDay(c.start_time)} to {fmtDay(c.end_time)}</span>
                     </span>
-                  </div>
-
-                  <div className="text-[11px] text-slate-300 font-medium truncate mb-1.5">
-                    {c.intensity_class}
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-x-2 text-[10px] font-mono text-slate-400 border-t border-[#141d2e] pt-1.5">
-                    <div>
-                      <span>Peak: </span>
-                      <strong className="text-slate-200">{c.peak_vmax} kt</strong>
-                    </div>
-                    <div>
-                      <span>MSLP: </span>
-                      <strong className="text-slate-200">{c.current_mslp} hPa</strong>
-                    </div>
-                    <div>
-                      <span>Coords: </span>
-                      <strong className="text-slate-400">{c.current_latitude.toFixed(1)}°N, {c.current_longitude.toFixed(1)}°W</strong>
-                    </div>
-                    <div className="flex items-center justify-end text-cyan-400 group-hover:text-cyan-300 transition">
-                      <span>OPEN ADVISORY</span>
-                      <ChevronRight className="w-3 h-3 ml-0.5" />
-                    </div>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <p className="text-xs font-mono text-slate-600 text-center py-8">
-                No systems found matching filter.
-              </p>
-            )}
-          </div>
-        </div>
+                    <span className="text-right shrink-0">
+                      <span className="block text-sm font-semibold tabular-nums" style={{ color: c.intensity_color }}>{c.peak_vmax} kt</span>
+                      <span className="block text-xs text-slate-400">{c.had_ri ? 'rapid' : c.intensity_short}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+              {!shown.length && <li className="text-sm text-slate-400 text-center py-10">No storm matches. Clear the search or pick another basin.</li>}
+            </ul>
+          )}
+        </Panel>
       </div>
+
+      {alerts.length > 0 && <AlertBanner alerts={alerts} onOpen={onOpen} />}
     </div>
   );
 };

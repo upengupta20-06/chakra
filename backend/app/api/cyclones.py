@@ -1,53 +1,52 @@
-from fastapi import APIRouter, HTTPException, Query
-from typing import Optional, List
-from app.services.data_loader import data_loader
+from typing import Optional
+
+from fastapi import APIRouter, Query
+
+from app.services import forecast_service, structure_service
+from app.services.archive import archive
+from app.services.model_service import model_service
+from app.services.noaa_service import noaa_service
 
 router = APIRouter(prefix="/cyclones", tags=["Cyclones"])
+AT = Query(None, description="ISO time (UTC). The latest fix at or before it is used. Default: peak intensity.")
+
 
 @router.get("")
 def list_cyclones(
-    basin: Optional[str] = Query(None, description="Basin filter: ATLN, EPAC, WPAC, or ALL"),
-    search: Optional[str] = Query(None, description="Search by Cyclone ID or Basin"),
-    limit: int = Query(50, ge=1, le=200),
-    offset: int = Query(0, ge=0)
+    basin: Optional[str] = Query(None, description="ATLN, EPAC, WPAC, NIO, SIO, SPAC or ALL"),
+    search: Optional[str] = Query(None, description="Name, ATCF id, basin or season"),
+    limit: int = Query(50, ge=1, le=500),
+    offset: int = Query(0, ge=0),
 ):
-    """
-    List tracked tropical cyclones with aggregated intensity, basin, and coordinates.
-    """
-    summary = data_loader.get_cyclones_summary(basin=basin, search=search, limit=limit, offset=offset)
-    return summary
+    """Storms in the archive, strongest first, each summarised at its peak."""
+    return archive.summaries(basin, search, limit, offset)
+
 
 @router.get("/{cyclone_id}")
-def get_cyclone(cyclone_id: str):
-    """
-    Get full timeline, current status, movement vector, and life-cycle for a specific cyclone.
-    """
-    detail = data_loader.get_cyclone_detail(cyclone_id)
-    if detail is None:
-        raise HTTPException(status_code=404, detail=f"Cyclone '{cyclone_id}' not found.")
-    return detail
+def get_cyclone(cyclone_id: str, at: Optional[str] = AT):
+    """State of a storm at one time, using only what was known by then, plus its full track."""
+    return archive.detail(cyclone_id, at)
+
 
 @router.get("/{cyclone_id}/satellite")
-def get_cyclone_satellite(
-    cyclone_id: str,
-    timesteps: int = Query(4, ge=1, le=4, description="Number of temporal frames (up to 4)")
-):
-    """
-    Fetch multi-source satellite imagery (IR1, WV, VIS, PMW) for the cyclone's observation sequence.
-    Returns base64 PNGs for each channel across T-9h, T-6h, T-3h, and CURRENT.
-    """
-    detail = data_loader.get_cyclone_detail(cyclone_id)
-    if detail is None:
-        raise HTTPException(status_code=404, detail=f"Cyclone '{cyclone_id}' not found.")
+def get_satellite(cyclone_id: str, at: Optional[str] = AT):
+    """The frames the model sees at this time, colour-mapped per sensor."""
+    n = archive.row_at(cyclone_id, at)
+    frames = archive.satellite(cyclone_id, n, model_service.step_hours)
+    return {"cyclone_id": cyclone_id, "frames_count": len(frames), "frames": frames}
 
-    indices = detail.get("sequence_image_indices", [])
-    if not indices:
-        raise HTTPException(status_code=404, detail="No satellite images available for this cyclone.")
 
-    sequence_frames = data_loader.get_satellite_sequence(indices[:timesteps])
-    return {
-        "cyclone_id": cyclone_id,
-        "basin": detail["basin"],
-        "frames_count": len(sequence_frames),
-        "frames": sequence_frames
-    }
+@router.get("/{cyclone_id}/timeline")
+def get_timeline(cyclone_id: str):
+    """Model estimate, 90% interval and RI risk at every fix, next to the best track."""
+    return forecast_service.timeline(cyclone_id)
+
+
+@router.get("/{cyclone_id}/structure")
+def get_structure(cyclone_id: str, at: Optional[str] = AT):
+    """Eye, cold ring, symmetry and rain measured from the image, plus ADT-HURSAT if installed."""
+    n = archive.row_at(cyclone_id, at)
+    g = archive.storm(cyclone_id)
+    return {"cyclone_id": cyclone_id, "time": g["time"][n].isoformat(),
+            "measured": structure_service.measure(archive.frame(int(g["image_index"][n]))),
+            "noaa_adt_hursat": noaa_service.lookup(cyclone_id, g["time"][n])}

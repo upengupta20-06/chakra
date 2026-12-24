@@ -1,149 +1,73 @@
-import React from 'react';
-import { Sliders, ShieldAlert, CheckCircle2, XCircle, RefreshCw } from 'lucide-react';
-import { SourceBadge } from './SourceBadge';
+import React, { useEffect, useState } from 'react';
+import { SlidersHorizontal } from 'lucide-react';
+import { PredictionResult } from '../types';
+import { predictIntensity } from '../services/api';
+import { SENSORS, signed } from '../lib/format';
+import { useAsync } from '../lib/useAsync';
+import { Panel, Problem, Stat } from './Panel';
 
-interface MissingSensorTesterProps {
-  activeChannels: string[];
-  onToggleChannel: (channel: string) => void;
-  onApplyPreset: (channels: string[]) => void;
-  onRunTest: () => void;
-  isLoading: boolean;
-  confidence: 'HIGH' | 'MEDIUM' | 'LOW';
-  uncertaintyMargin: number;
-}
+const ALL = SENSORS.map((s) => s.code as string);
 
-export const MissingSensorTester: React.FC<MissingSensorTesterProps> = ({
-  activeChannels,
-  onToggleChannel,
-  onApplyPreset,
-  onRunTest,
-  isLoading,
-  confidence,
-  uncertaintyMargin
-}) => {
-  const allChannels = [
-    { code: 'IR1', name: 'Infrared (10.8 µm)' },
-    { code: 'WV', name: 'Water Vapor (6.7 µm)' },
-    { code: 'VIS', name: 'Visible (0.65 µm)' },
-    { code: 'PMW', name: 'Passive Microwave (85–91 GHz)' }
-  ];
+export const MissingSensorTester: React.FC<{ cycloneId: string; at: string; full: PredictionResult | null }> = ({ cycloneId, at, full }) => {
+  const [on, setOn] = useState<string[]>(ALL);
+  useEffect(() => setOn(ALL), [cycloneId]);
+  const { data, error, loading } = useAsync(() => predictIntensity(cycloneId, at, on), [cycloneId, at, on.join()]);
 
-  const presets = [
-    { label: 'All 4 Channels (Full Suite)', channels: ['IR1', 'WV', 'VIS', 'PMW'] },
-    { label: 'Missing PMW (No Microwave)', channels: ['IR1', 'WV', 'VIS'] },
-    { label: 'Nighttime (Missing VIS & PMW)', channels: ['IR1', 'WV'] },
-    { label: 'IR Only (Minimal Sensor)', channels: ['IR1'] }
-  ];
+  const toggle = (c: string) => setOn(on.includes(c) ? on.filter((x) => x !== c) : ALL.filter((x) => on.includes(x) || x === c));
+  const width = (p: PredictionResult) => (p.estimated_range ? p.estimated_range[1] - p.estimated_range[0] : null);
+  const w = data && width(data);
+  const w0 = full && width(full);
 
   return (
-    <div className="bg-meteor-900/80 border border-meteor-800 rounded-xl p-5 backdrop-blur-sm shadow-xl space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-meteor-800 pb-3">
-        <div className="flex items-center space-x-2.5">
-          <div className="p-1.5 bg-cyan-950 border border-cyan-800 rounded-lg">
-            <Sliders className="w-4 h-4 text-cyan-400" />
-          </div>
-          <div>
-            <div className="flex items-center space-x-2">
-              <h3 className="font-bold text-sm text-white tracking-wide">
-                MISSING-SENSOR ROBUSTNESS LAB
-              </h3>
-              <SourceBadge source="[AI EXPERIMENT]" />
-            </div>
-            <p className="text-[11px] font-mono text-slate-400">
-              Simulate sensor outages & evaluate model uncertainty degradation
-            </p>
-          </div>
-        </div>
-
-        {/* Confidence & Uncertainty Indicator */}
-        <div className="flex items-center space-x-2">
-          <span className="text-xs font-mono text-slate-400">Confidence:</span>
-          <span
-            className={`text-xs font-mono font-bold px-2 py-0.5 rounded border ${
-              confidence === 'HIGH'
-                ? 'bg-emerald-950 text-emerald-400 border-emerald-800'
-                : confidence === 'MEDIUM'
-                ? 'bg-amber-950 text-amber-400 border-amber-800'
-                : 'bg-rose-950 text-rose-400 border-rose-800 animate-pulse'
-            }`}
-          >
-            {confidence} (±{uncertaintyMargin} kt)
-          </span>
-        </div>
-      </div>
-
-      {/* Sensor Preset Buttons */}
-      <div className="space-y-1.5">
-        <span className="text-[11px] font-mono text-slate-400 uppercase tracking-wider block">
-          Preset Operational Configurations:
-        </span>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-          {presets.map((p, idx) => {
-            const isMatch =
-              p.channels.length === activeChannels.length &&
-              p.channels.every((c) => activeChannels.includes(c));
+    <Panel
+      title="Lose a sensor"
+      subtitle="Turn sensors off to see how the estimate and its interval respond. The model was trained with random outages."
+      icon={<SlidersHorizontal className="w-4 h-4" />}
+    >
+      <div className="grid lg:grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-2">
+          {SENSORS.map((s) => {
+            const active = on.includes(s.code);
+            const unseen = full && !full.channels_used[s.code];
             return (
               <button
-                key={idx}
-                onClick={() => onApplyPreset(p.channels)}
-                className={`text-left p-2 rounded-lg border text-xs font-mono transition ${
-                  isMatch
-                    ? 'bg-cyan-950/90 text-cyan-300 border-cyan-600 shadow-[0_0_8px_rgba(6,182,212,0.2)]'
-                    : 'bg-meteor-850 text-slate-400 border-meteor-800 hover:text-slate-200 hover:bg-meteor-800'
-                }`}
+                key={s.code}
+                role="switch"
+                aria-checked={active}
+                disabled={active && on.length === 1}
+                onClick={() => toggle(s.code)}
+                className={`text-left p-3 rounded border flex items-center justify-between gap-2 disabled:cursor-not-allowed ${active ? 'bg-well border-cyan-800' : 'bg-well border-line opacity-60'}`}
               >
-                <div className="font-semibold">{p.label}</div>
-                <div className="text-[10px] text-slate-400 mt-0.5">{p.channels.join(' + ')}</div>
+                <span>
+                  <span className="block text-xs font-semibold text-slate-100">{s.name}</span>
+                  <span className="block text-xs text-slate-400">{unseen ? 'no data at this time' : s.detail}</span>
+                </span>
+                <span className={`w-7 h-4 rounded-full p-0.5 shrink-0 ${active ? 'bg-cyan-500' : 'bg-slate-600'}`}>
+                  <span className={`block w-3 h-3 rounded-full bg-white transition-transform ${active ? 'translate-x-3' : ''}`} />
+                </span>
               </button>
             );
           })}
         </div>
+        {error ? (
+          <Problem message={error} className="h-auto" />
+        ) : (
+          <div className={`grid grid-cols-2 gap-2 transition-opacity ${loading ? 'opacity-50' : ''}`}>
+            <Stat
+              label="Estimate"
+              value={data ? data.ai_vmax : '–'}
+              unit="kt"
+              note={data && full ? (data.ai_vmax === full.ai_vmax ? 'All available sensors' : `${signed(data.ai_vmax - full.ai_vmax, 1)} kt against all sensors`) : undefined}
+            />
+            <Stat
+              label="90% interval"
+              value={data?.estimated_range ? `${Math.round(data.estimated_range[0])} to ${Math.round(data.estimated_range[1])}` : '–'}
+              unit="kt"
+              note={w && w0 ? `${Math.round(w)} kt wide, ${Math.round(w0)} with all sensors` : undefined}
+            />
+          </div>
+        )}
       </div>
-
-      {/* Manual Channel Checkboxes */}
-      <div className="space-y-1.5">
-        <span className="text-[11px] font-mono text-slate-400 uppercase tracking-wider block">
-          Individual Channel Telemetry Status:
-        </span>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
-          {allChannels.map((ch) => {
-            const isAvailable = activeChannels.includes(ch.code);
-            return (
-              <div
-                key={ch.code}
-                onClick={() => onToggleChannel(ch.code)}
-                className={`p-3 rounded-lg border cursor-pointer transition flex items-center justify-between ${
-                  isAvailable
-                    ? 'bg-meteor-950 border-cyan-800/80 hover:border-cyan-600'
-                    : 'bg-meteor-950/40 border-meteor-800 opacity-60 hover:opacity-100'
-                }`}
-              >
-                <div>
-                  <div className="font-mono text-xs font-bold text-white">{ch.code}</div>
-                  <div className="text-[10px] text-slate-400">{ch.name}</div>
-                </div>
-                {isAvailable ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                ) : (
-                  <XCircle className="w-4 h-4 text-rose-400 shrink-0" />
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Action Button */}
-      <div className="pt-2 flex justify-end">
-        <button
-          onClick={onRunTest}
-          disabled={isLoading || activeChannels.length === 0}
-          className="flex items-center space-x-2 px-4 py-2 bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500 text-black font-mono text-xs font-bold rounded-lg shadow-lg shadow-cyan-950 disabled:opacity-50 transition"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-          <span>RUN ROBUSTNESS INFERENCE ({activeChannels.length}/4 CHANNELS)</span>
-        </button>
-      </div>
-    </div>
+    </Panel>
   );
 };

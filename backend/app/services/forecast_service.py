@@ -1,79 +1,84 @@
+"""+6 to +24 h wind forecasts and rapid-intensification risk."""
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Any, Dict
+
 import numpy as np
-from typing import List, Dict, Any
+import pandas as pd
+from fastapi import HTTPException
+
+from app.services.archive import archive
+from app.services.model_service import model_service
 from app.utils.meteorological import classify_intensity
+from chakra_ml.serving import LEADS
 
-class ForecastService:
-    _instance = None
 
-    def __new__(cls):
-        if cls._instance is None:
-            cls._instance = super(ForecastService, cls).__new__(cls)
-        return cls._instance
+def _require_forecaster() -> None:
+    if not model_service.available:
+        raise HTTPException(503, model_service.reason)
+    if model_service.forecaster is None:
+        raise HTTPException(501, "The legacy Keras checkpoint has no forecast head.")
 
-    def predict_short_term_forecast(
-        self, 
-        vmax_sequence: List[float], 
-        current_ai_vmax: float
-    ) -> Dict[str, Any]:
-        """
-        Produce verified short-term forecasts for +3h and +6h horizons
-        using recent temporal trends from the 4-step observation window.
-        """
-        if len(vmax_sequence) < 2:
-            base_v = float(current_ai_vmax)
-            trend_rate = 0.0
-        else:
-            # Recent rate of change over the 3-hour interval
-            base_v = float(current_ai_vmax)
-            v_t = float(vmax_sequence[-1])
-            v_prev = float(vmax_sequence[-2])
-            delta = v_t - v_prev
-            # Inertial trend damping
-            trend_rate = np.clip(delta * 0.8, -8.0, 10.0)
 
-        # +3h projection
-        f_3h = max(15.0, round(base_v + trend_rate, 1))
-        # +6h projection with continued damping
-        f_6h = max(15.0, round(f_3h + (trend_rate * 0.7), 1))
+def forecast(cyclone_id: str, n: int) -> Dict[str, Any]:
+    _require_forecaster()
+    g = archive.storm(cyclone_id)
+    out = model_service.run(model_service.sequence(cyclone_id, n)[None])
+    fc = model_service.forecast(out["embedding"], model_service.track_vector(cyclone_id, n)[None])
+    v0 = float(g["Vmax"][n])
+    leads = []
+    for h, (lo, mid, hi) in zip(LEADS, fc["dvmax"][0]):
+        v = round(max(0.0, v0 + float(mid)), 1)
+        hit = np.flatnonzero(g["time"] == g["time"][n] + pd.Timedelta(hours=h))
+        info = classify_intensity(v)
+        leads.append({
+            "lead_h": h, "valid_time": (g["time"][n] + pd.Timedelta(hours=h)).isoformat(), "vmax": v,
+            "low": round(max(0.0, v0 + float(lo)), 1), "high": round(v0 + float(hi), 1), "delta": round(v - v0, 1),
+            "intensity_class": info["short_name"], "intensity_color": info["color"],
+            # Archived storms already happened: show what came next so the forecast can be judged
+            "observed": float(g["Vmax"][hit[0]]) if len(hit) else None,
+        })
+    p, base = float(fc["ri"][0]), float(model_service.calibration["ri_base_rate"])
+    return {
+        "cyclone_id": cyclone_id, "initial_time": g["time"][n].isoformat(), "initial_vmax": v0,
+        "coverage": model_service.calibration["coverage"], "leads": leads,
+        "ri": {"probability": round(p, 3), "base_rate": base, "times_climatology": round(p / base, 1),
+               "level": "HIGH" if p >= 4 * base else "ELEVATED" if p >= 2 * base else "LOW"},
+    }
 
-        if trend_rate >= 4.0:
-            trend_str = "INTENSIFYING"
-        elif trend_rate <= -4.0:
-            trend_str = "WEAKENING"
-        else:
-            trend_str = "STABLE"
 
-        return {
-            "current": {
-                "vmax": round(base_v, 1),
-                "horizon": "NOW",
-                "intensity_class": classify_intensity(base_v)["short_name"],
-                "confidence": "HIGH"
-            },
-            "plus_3h": {
-                "vmax": f_3h,
-                "horizon": "+3 HOURS",
-                "delta": round(f_3h - base_v, 1),
-                "intensity_class": classify_intensity(f_3h)["short_name"],
-                "confidence": "MEDIUM"
-            },
-            "plus_6h": {
-                "vmax": f_6h,
-                "horizon": "+6 HOURS",
-                "delta": round(f_6h - base_v, 1),
-                "intensity_class": classify_intensity(f_6h)["short_name"],
-                "confidence": "MEDIUM"
-            },
-            "plus_12h": {
-                "available": False,
-                "message": "Long-range forecast unavailable — insufficient training sequence coverage."
-            },
-            "plus_24h": {
-                "available": False,
-                "message": "Long-range forecast unavailable — insufficient training sequence coverage."
-            },
-            "overall_trend": trend_str,
-            "rate_per_3h": round(trend_rate, 1)
-        }
-
-forecast_service = ForecastService()
+@lru_cache(maxsize=64)
+def timeline(cyclone_id: str) -> Dict[str, Any]:
+    """The model run at every fix of a storm, next to the best track."""
+    _require_forecaster()
+    g = archive.storm(cyclone_id)
+    rows, seqs = [], []
+    for n in range(len(g)):
+        try:
+            seqs.append(model_service.sequence(cyclone_id, n))
+            rows.append(n)
+        except HTTPException as e:
+            if e.status_code != 422:  # 422: no imagery at this fix, leave a gap
+                raise
+    if not rows:
+        raise HTTPException(422, f"No infrared imagery for {cyclone_id}.")
+    batch = np.stack(seqs)
+    out = model_service.run(batch)
+    fc = model_service.forecast(out["embedding"], np.stack([model_service.track_vector(cyclone_id, n) for n in rows]))
+    seen = np.isfinite(batch).any(axis=(1, 2, 3))
+    names = np.array(["IR1", "WV", "VIS", "PMW"])
+    points = []
+    for k, n in enumerate(rows):
+        q = out["vmax"][k]
+        lo, hi = model_service.interval(q, names[seen[k]])
+        points.append({
+            "time": g["time"][n].isoformat(), "fix_index": n, "observed": float(g["Vmax"][n]),
+            "ai": round(max(0.0, float(q[1])), 1), "low": lo, "high": hi, "ri_probability": round(float(fc["ri"][k]), 3),
+        })
+    err = np.array([p["ai"] - p["observed"] for p in points])
+    return {
+        "cyclone_id": cyclone_id, "points": points,
+        "mae": round(float(np.abs(err).mean()), 1), "bias": round(float(err.mean()), 1),
+        "inside_interval_pct": round(100 * float(np.mean([p["low"] <= p["observed"] <= p["high"] for p in points])), 0),
+    }

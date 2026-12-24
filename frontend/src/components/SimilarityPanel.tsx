@@ -1,101 +1,77 @@
 import React from 'react';
-import { SimilarCyclone } from '../types';
-import { SourceBadge } from './SourceBadge';
-import { History, Info, ExternalLink } from 'lucide-react';
+import { History } from 'lucide-react';
+import { fetchAnalogs } from '../services/api';
+import { BASINS, signed, stormTitle } from '../lib/format';
+import { useAsync } from '../lib/useAsync';
+import { Loading, Panel, Problem } from './Panel';
 
 interface SimilarityPanelProps {
-  matches: SimilarCyclone[];
-  isLoading: boolean;
-  onSelectCyclone?: (cycloneId: string) => void;
+  cycloneId: string;
+  at: string;
+  onSelectCyclone: (id: string) => void;
 }
 
-export const SimilarityPanel: React.FC<SimilarityPanelProps> = ({
-  matches,
-  isLoading,
-  onSelectCyclone
-}) => {
+export const SimilarityPanel: React.FC<SimilarityPanelProps> = ({ cycloneId, at, onSelectCyclone }) => {
+  const { data, error, loading } = useAsync(() => fetchAnalogs(cycloneId, at), [cycloneId, at]);
+  const o = data?.outcomes;
+
   return (
-    <div className="bg-meteor-900/80 border border-meteor-800 rounded-xl p-5 backdrop-blur-sm shadow-xl space-y-4">
-      <div className="flex items-center justify-between border-b border-meteor-800 pb-3">
-        <div className="flex items-center space-x-2.5">
-          <div className="p-1.5 bg-cyan-950 border border-cyan-800 rounded-lg">
-            <History className="w-4 h-4 text-cyan-400" />
-          </div>
-          <div>
-            <div className="flex items-center space-x-2">
-              <h3 className="font-bold text-sm text-white tracking-wide">
-                MOST SIMILAR HISTORICAL PATTERNS
-              </h3>
-              <SourceBadge source="[EMBEDDING SIMILARITY]" />
-            </div>
-            <p className="text-[11px] font-mono text-slate-400">
-              32-D deep spatiotemporal latent representation matching
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {isLoading ? (
-        <div className="py-8 flex flex-col items-center justify-center space-y-2">
-          <div className="w-6 h-6 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs font-mono text-cyan-400">Searching historical cyclone vector database...</p>
-        </div>
-      ) : matches.length > 0 ? (
-        <div className="space-y-3">
-          {matches.map((item, idx) => (
-            <div
-              key={idx}
-              onClick={() => onSelectCyclone && onSelectCyclone(item.cyclone_id)}
-              className="bg-meteor-950 border border-meteor-800 hover:border-cyan-700/80 p-3 rounded-lg transition cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 group"
-            >
-              <div className="space-y-1">
-                <div className="flex items-center space-x-2">
-                  <span className="text-xs font-mono font-bold text-white group-hover:text-cyan-400 transition">
-                    #{idx + 1} Cyclone {item.cyclone_id}
-                  </span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 bg-meteor-850 text-slate-300 rounded border border-meteor-750">
-                    {item.basin} · {item.year}
-                  </span>
-                  <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 bg-amber-950 text-amber-400 border border-amber-800 rounded">
-                    Peak {item.peak_vmax} kt ({item.intensity_class})
-                  </span>
-                </div>
-                <p className="text-xs text-slate-300 font-medium">
-                  {item.name}
-                </p>
-              </div>
-
-              {/* Similarity Score */}
-              <div className="sm:text-right shrink-0">
-                <div className="flex items-center space-x-2 sm:justify-end">
-                  <span className="text-xs font-mono font-bold text-cyan-400">
-                    {item.label}
-                  </span>
-                  <ExternalLink className="w-3 h-3 text-slate-500 group-hover:text-cyan-400 transition" />
-                </div>
-                <div className="w-32 h-1.5 bg-meteor-800 rounded-full overflow-hidden mt-1 sm:ml-auto">
-                  <div
-                    className="h-full bg-gradient-to-r from-teal-500 to-cyan-400 rounded-full"
-                    style={{ width: `${item.representation_similarity_pct}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+    <Panel
+      title="Past storms that looked like this"
+      subtitle={data ? `Nearest matches among ${data.library_size.toLocaleString('en')} earlier storm states, by the network's own features` : undefined}
+      icon={<History className="w-4 h-4" />}
+    >
+      {error ? (
+        <Problem message={error} />
+      ) : !data ? (
+        <Loading />
       ) : (
-        <p className="text-xs font-mono text-slate-500 text-center py-4">
-          No historical matches found for this state.
-        </p>
+        <div className={`space-y-3 transition-opacity ${loading ? 'opacity-50' : ''}`}>
+          {o && (
+            <p className="text-sm text-slate-200">
+              Over the next 24 h the closest {o.analogs} changed by{' '}
+              <strong className="tabular-nums">{signed(o.median_change_24h)} kt</strong> at the median (middle half {signed(o.p25)} to{' '}
+              {signed(o.p75)}). {o.rapid_pct}% intensified rapidly.
+            </p>
+          )}
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-left text-slate-400">
+                  <th className="font-normal pb-2">Storm</th>
+                  <th className="font-normal pb-2">Matched at</th>
+                  <th className="font-normal pb-2 text-right">Wind then</th>
+                  <th className="font-normal pb-2 text-right">24 h later</th>
+                  <th className="font-normal pb-2 text-right">Peak</th>
+                  <th className="font-normal pb-2 text-right">Similarity</th>
+                </tr>
+              </thead>
+              <tbody className="tabular-nums text-slate-200">
+                {data.matches.map((m) => (
+                  <tr key={m.cyclone_id} className="border-t border-line">
+                    <td className="py-2">
+                      {m.in_archive ? (
+                        <button className="font-semibold text-cyan-300 hover:underline" onClick={() => onSelectCyclone(m.cyclone_id)}>
+                          {stormTitle(m)}
+                        </button>
+                      ) : (
+                        <span className="font-semibold">{stormTitle(m)}</span>
+                      )}
+                      <span className="text-slate-400"> {m.year}, {BASINS[m.basin] ?? m.basin}</span>
+                    </td>
+                    <td className="py-2 text-slate-400">{m.time.slice(5)}</td>
+                    <td className="py-2 text-right">{m.vmax} kt</td>
+                    <td className="py-2 text-right">{m.change_24h === null ? 'ended' : `${signed(m.change_24h)} kt`}</td>
+                    <td className="py-2 text-right">{m.peak_vmax} kt</td>
+                    <td className="py-2 text-right">{m.similarity.toFixed(2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-slate-400">{data.disclaimer}</p>
+        </div>
       )}
-
-      {/* Required Disclaimer */}
-      <div className="p-2.5 bg-meteor-950/60 border border-meteor-800 rounded-lg flex items-start space-x-2">
-        <Info className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
-        <p className="text-[10px] font-mono text-slate-400 leading-relaxed">
-          Representation similarity reflects shared neural embedding distance in latent space. It does not imply that a historically similar cyclone guarantees identical future behavior or path.
-        </p>
-      </div>
-    </div>
+    </Panel>
   );
 };
