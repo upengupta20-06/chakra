@@ -71,7 +71,7 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({ cyclones, selected, onSe
   const fitted = useRef('');
 
   useEffect(() => {
-    const m = L.map(box.current!, { center: [15, 60], zoom: 2, minZoom: 1, maxZoom: 9, zoomControl: false, preferCanvas: true });
+    const m = L.map(box.current!, { center: [15, 60], zoom: 2, minZoom: 1, maxZoom: 9, zoomSnap: 0.25, zoomControl: false, preferCanvas: true });
     L.control.zoom({ position: 'bottomright' }).addTo(m);
     addBasemap(m).catch((e) => console.error('Basemap failed to load', e));
     layers.current = L.layerGroup().addTo(m);
@@ -114,6 +114,11 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({ cyclones, selected, onSe
       return;
     }
 
+    // Frame the whole archive once. Later filtering keeps the user's own view.
+    if (cyclones.length && fitted.current !== 'archive') {
+      fitted.current = 'archive';
+      m.fitBounds(L.latLngBounds(cyclones.flatMap((c) => unwrap(c.track))), { animate: false, padding: [20, 20] });
+    }
     cyclones.forEach((c) => {
       const pts = unwrap(c.track);
       const color = colorOf(c.peak_vmax);

@@ -1,0 +1,10 @@
+{
+  "rows": {
+    "train": 31123,
+    "stop": 2071,
+    "calib": 2240
+  },
+  "seed": 7,
+  "val_rmse_single": 12.120751781749899,
+  "val_rmse_sequence": 8.809585649680683
+}

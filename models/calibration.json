@@ -1,0 +1,27 @@
+{
+  "coverage": 0.9,
+  "intensity_margin_kt": {
+    "IR1": 0.07,
+    "WV": 0.03,
+    "VIS": -1.43,
+    "PMW": 2.03,
+    "IR1+WV": 0.23,
+    "IR1+VIS": -0.42,
+    "IR1+PMW": -0.31,
+    "WV+VIS": -0.3,
+    "WV+PMW": 0.05,
+    "VIS+PMW": 1.52,
+    "IR1+WV+VIS": -0.09,
+    "IR1+WV+PMW": -0.18,
+    "IR1+VIS+PMW": -0.61,
+    "WV+VIS+PMW": -0.13,
+    "IR1+WV+VIS+PMW": -0.43
+  },
+  "forecast_margin_kt": {
+    "6": 0.8,
+    "12": 0.82,
+    "18": 1.0,
+    "24": 1.33
+  },
+  "ri_base_rate": 0.0905
+}

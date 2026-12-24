@@ -24,6 +24,7 @@ DEMO_STORMS = [
     ("Otis", 2023, "EPAC"), ("Lee", 2023, "ATLN"), ("Mawar", 2023, "WPAC"), ("Freddy", 2023, "SIO"),
     ("Remal", 2024, "NIO"), ("Dana", 2024, "NIO"), ("Beryl", 2024, "ATLN"), ("Milton", 2024, "ATLN"),
     ("Helene", 2024, "ATLN"), ("Yagi", 2024, "WPAC"),
+    ("Melissa", 2025, "ATLN"), ("Montha", 2025, "NIO"),
 ]
 
 

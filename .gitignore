@@ -30,3 +30,4 @@ data/full/
 models/embeddings.npy
 .pytest_cache/
 .ruff_cache/
+models/*.keras

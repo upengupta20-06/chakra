@@ -57,6 +57,10 @@ export const PerformancePage: React.FC = () => {
             ))}
           </ul>
           <p className="text-xs text-slate-400 mt-4">
+            Blank early frames hint that a storm is new and weak. Counting only the {data.full_history.samples.toLocaleString('en')} fixes with all four
+            frames, the errors are {data.full_history.rmse_single} kt for one frame and {data.full_history.rmse_chakra} kt for four.
+          </p>
+          <p className="text-xs text-slate-400 mt-2">
             The same network also reads pressure (mean error {data.structure.mslp.mae} hPa) and gale radius ({data.structure.r34.mae} nm).
           </p>
         </Panel>

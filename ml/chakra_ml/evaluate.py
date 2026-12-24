@@ -17,7 +17,7 @@ import numpy as np
 from sklearn.metrics import roc_auc_score
 
 from . import model as M  # noqa: F401  (registers custom layers for load_model)
-from .data import forecast_table, load_archive, make_dataset, pool
+from .data import forecast_table, load_archive, pool
 from .encoding import CHANNELS
 from .serving import LEADS, STEPS, Runtime, sensor_key
 from .tracks import sequence_index
@@ -104,13 +104,24 @@ def main() -> None:
     # ---- what each design choice buys ----
     y_tr = meta["Vmax"].to_numpy(float)[tr]
     single = keras.models.load_model(args.models / "single_frame.keras", compile=False)
-    ps = single.predict(make_dataset(frames, seq[te][:, -1:], batch=256), verbose=0)["vmax"][:, 1].astype(float)
+    # Same four-turn averaging as the full model, so the comparison is only about the extra frames
+    now = frames[te].astype(np.float32)
+    turns = [single.predict(np.rot90(now, k, axes=(1, 2)), batch_size=256, verbose=0)["vmax"][:, 1] for k in range(4)]
+    ps = np.mean(turns, axis=0).astype(float)
     ablation = [
         {"model": "Climatology (training mean)", **regression(np.full_like(y, y_tr.mean()), y, storms)},
         {"model": "Single-frame CNN", **regression(ps, y, storms)},
         {"model": "Chakra: 4-frame CNN + transformer", **metrics},
     ]
     ablation = [{k: a[k] for k in ("model", "mae", "mae_ci", "rmse", "rmse_ci")} for a in ablation]
+    # Blank early frames reveal that a storm has only just been named, which hints that it
+    # is weak. Scoring fixes with all four frames shows the gain is not just that hint.
+    has_all = (seq[te] >= 0).all(axis=1)
+    full_history = {
+        "samples": int(has_all.sum()), "rmse_single": r(rmse((ps - y)[has_all])),
+        "rmse_chakra": r(rmse(err[has_all])), "rmse_ci": storm_bootstrap(storms[has_all], lambda i: rmse(err[has_all][i])),
+    }
+    print("full history", full_history, flush=True)
     extra = {}
     for k, col in (("mslp", "MSLP"), ("r34", "R35")):
         t = meta[col].to_numpy(float)[te]
@@ -165,7 +176,7 @@ def main() -> None:
         "test_seasons": [int(season[te].min()), int(season[te].max())],
         "evaluation_samples": int(len(te)), "evaluation_storms": int(len(np.unique(storms))),
         "training_samples": int(len(tr)), "training_seasons": [int(season[tr].min()), 2019],
-        "metrics": metrics, "structure": extra, "ablation": ablation,
+        "metrics": metrics, "structure": extra, "ablation": ablation, "full_history": full_history,
         "scatter_data": [{"actual": y[i], "predicted": r(p[i], 1)} for i in pick],
         "residual_distribution": [
             {"bin": f"{a:.0f} to {b:.0f}", "midpoint": (a + b) / 2, "count": int(c)}

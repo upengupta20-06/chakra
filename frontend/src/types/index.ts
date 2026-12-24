@@ -265,6 +265,7 @@ export interface Performance {
   };
   structure: Record<'mslp' | 'r34', { mae: number; samples: number }>;
   ablation: { model: string; mae: number; mae_ci: CI; rmse: number; rmse_ci: CI }[];
+  full_history: { samples: number; rmse_single: number; rmse_chakra: number; rmse_ci: CI };
   scatter_data: { actual: number; predicted: number }[];
   residual_distribution: { bin: string; midpoint: number; count: number }[];
   mae_by_intensity: { category: string; mae: number; bias: number; count: number }[];

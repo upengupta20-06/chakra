@@ -39,7 +39,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ cyclones, alerts, 
     <div className="space-y-4 pb-12">
       <div>
         <h1 className="text-xl font-semibold text-slate-100">Storm archive</h1>
-        <p className="text-sm text-slate-400 mt-1">Pick a storm to replay it hour by hour, with the model seeing only what was known at the time.</p>
+        <p className="text-sm text-slate-400 mt-1">Pick a storm to replay it six hours at a time, with the model seeing only what was known at each moment.</p>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
