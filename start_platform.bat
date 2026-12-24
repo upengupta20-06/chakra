@@ -1,41 +1,26 @@
 @echo off
 title Chakra - Cyclone Intelligence
-color 0B
+cd /d "%~dp0"
 
-echo ======================================================================
-echo    CHAKRA - CYCLONE INTELLIGENCE
-echo    AI-Based Tropical Cyclone Identification, Classification, 
-echo    Prediction ^& Early-Warning Platform
-echo ======================================================================
-echo.
+echo Installing what is missing (quick after the first run)...
+if not exist .venv python -m venv .venv || goto :failed
+.venv\Scripts\python -m pip install -q -r backend\requirements.txt || goto :failed
+pushd frontend
+call npm install --no-audit --no-fund || (popd & goto :failed)
+popd
 
-:: Detect Python executable
-set PYTHON_EXE=C:\Python311\python.exe
-if not exist "%PYTHON_EXE%" (
-    set PYTHON_EXE=python
-)
-
-:: Detect NPM executable
-set NPM_CMD="C:\Program Files\nodejs\npm.cmd"
-if not exist %NPM_CMD% (
-    set NPM_CMD=npm
-)
-
-echo [1/2] Starting Cyclone Intelligence Backend Server on http://127.0.0.1:8000 ...
-start "Cyclone Intelligence - Backend" cmd /k "%PYTHON_EXE% backend\run_backend.py"
-
-echo [2/2] Starting Cyclone Intelligence Frontend on http://127.0.0.1:5173 ...
-cd frontend
-start "Cyclone Intelligence - Frontend" cmd /k "%NPM_CMD% run dev"
-cd ..
+start "Chakra API" cmd /k ".venv\Scripts\python backend\run_backend.py"
+start "Chakra web" /d frontend cmd /k "npm run dev"
 
 echo.
-echo ======================================================================
-echo Platform launched successfully!
-echo.
-echo - Backend API:  http://127.0.0.1:8000/api/health
-echo - API Docs:     http://127.0.0.1:8000/docs
-echo - Web Client:   http://127.0.0.1:5173
-echo ======================================================================
+echo   App:      http://127.0.0.1:5173
+echo   API docs: http://127.0.0.1:8000/docs
 echo.
 pause
+exit /b 0
+
+:failed
+echo.
+echo Setup failed. Chakra needs Python 3.10+ and Node.js 18+ on PATH.
+pause
+exit /b 1

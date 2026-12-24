@@ -24,7 +24,7 @@ export const ExplainabilityModal: React.FC<ExplainabilityModalProps> = ({ cyclon
   const limit = data ? Math.max(1, ...data.sensors.map((s) => Math.abs(s.effect_kt))) : 1;
 
   return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-black/75" onClick={onClose}>
+    <div className="fixed inset-0 !mt-0 z-[1000] flex items-center justify-center p-4 bg-black/75" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"

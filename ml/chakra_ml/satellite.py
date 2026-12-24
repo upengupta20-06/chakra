@@ -5,6 +5,7 @@ same sources TCIR was assembled from, but open-ended in time.
 """
 from __future__ import annotations
 
+import http.client
 import io
 import time
 import urllib.error
@@ -23,7 +24,7 @@ CMORPH = (
 )
 
 
-def _download(url: str, retries: int = 4) -> bytes | None:
+def _download(url: str, retries: int = 6) -> bytes | None:
     for attempt in range(retries):
         try:
             with urllib.request.urlopen(url, timeout=60) as r:
@@ -32,7 +33,7 @@ def _download(url: str, retries: int = 4) -> bytes | None:
             if e.code == 404:
                 return None
             err: Exception = e
-        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+        except (OSError, http.client.HTTPException) as e:  # includes connections cut off mid-file
             err = e
         time.sleep(2**attempt)
     raise RuntimeError(f"giving up on {url}") from err
