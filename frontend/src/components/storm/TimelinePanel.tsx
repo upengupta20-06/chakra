@@ -1,11 +1,11 @@
 import React from 'react';
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Activity } from 'lucide-react';
-import { fetchTimeline } from '../services/api';
-import { C, axis, tooltipStyle } from '../lib/chart';
-import { fmtDay, fmtFull, utc } from '../lib/format';
-import { useAsync } from '../lib/useAsync';
-import { Key, Loading, Panel, Problem } from './Panel';
+import { fetchTimeline } from '../../services/api';
+import { C, axis, tooltipStyle } from '../../lib/chart';
+import { fmtDay, fmtFull, utc } from '../../lib/format';
+import { useAsync } from '../../lib/useAsync';
+import { Key, Loading, Panel, Problem } from '../Panel';
 
 interface TimelinePanelProps {
   cycloneId: string;

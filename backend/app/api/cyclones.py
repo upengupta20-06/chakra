@@ -1,11 +1,13 @@
 from typing import Optional
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 
 from app.services import forecast_service, structure_service
 from app.services.archive import archive
+from app.services.detection_service import detection_service
 from app.services.model_service import model_service
 from app.services.noaa_service import noaa_service
+from app.utils.image_processing import cloud_png
 
 router = APIRouter(prefix="/cyclones", tags=["Cyclones"])
 AT = Query(None, description="ISO time (UTC). The latest fix at or before it is used. Default: peak intensity.")
@@ -50,3 +52,26 @@ def get_structure(cyclone_id: str, at: Optional[str] = AT):
     return {"cyclone_id": cyclone_id, "time": g["time"][n].isoformat(),
             "measured": structure_service.measure(archive.frame(int(g["image_index"][n]))),
             "noaa_adt_hursat": noaa_service.lookup(cyclone_id, g["time"][n])}
+
+
+@router.get("/{cyclone_id}/cloud.png")
+def get_cloud(cyclone_id: str, at: Optional[str] = AT):
+    """The infrared frame as a see-through map layer. Its box is 4.48 degrees either side of the centre."""
+    n = archive.row_at(cyclone_id, at)
+    g = archive.storm(cyclone_id)
+    frame = archive.frame(int(g["image_index"][n]))
+    if frame is None:
+        raise HTTPException(404, "No imagery at this time.")
+    return Response(cloud_png(frame[..., 0], float(g["latitude"][n])), media_type="image/png",
+                    headers={"Cache-Control": "public, max-age=86400"})
+
+
+@router.get("/{cyclone_id}/detection")
+def get_detection(cyclone_id: str, at: Optional[str] = AT):
+    """What the detector makes of the archived frame, with no hint that a storm is there."""
+    n = archive.row_at(cyclone_id, at)
+    g = archive.storm(cyclone_id)
+    frame = archive.frame(int(g["image_index"][n]))
+    if frame is None:
+        raise HTTPException(404, "No imagery at this time.")
+    return {"cyclone_id": cyclone_id, "time": g["time"][n].isoformat(), **detection_service.analyse(-frame[..., 0])}

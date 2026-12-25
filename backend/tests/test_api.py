@@ -1,7 +1,11 @@
 """The API on whichever archive and model are configured (the bundled demo by default)."""
+import io
+from pathlib import Path
+
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from app.main import app
 from app.services.archive import archive
@@ -108,3 +112,68 @@ def test_alerts_and_performance():
     assert a["total"] == len(a["alerts"])
     m = client.get("/api/performance").json()
     assert m["test_seasons"][0] >= 2022 and len(m["sensor_subsets"]) == 15
+
+
+# ---- detection, path, history, live ----
+def _png(array) -> bytes:
+    buf = io.BytesIO()
+    Image.fromarray(np.asarray(array).astype(np.uint8)).save(buf, "PNG")
+    return buf.getvalue()
+
+
+SAMPLES = Path(__file__).resolve().parents[2] / "frontend" / "public" / "samples"
+
+
+@pytest.mark.parametrize("name,expected", [("mocha", True), ("freddy", True), ("open-ocean", False)])
+def test_detector_on_sample_scenes(name, expected):
+    r = client.post("/api/detect", content=(SAMPLES / f"{name}.jpg").read_bytes()).json()
+    assert r["cyclone"] is expected and bool(r["detections"]) is expected
+    for d in r["detections"]:
+        assert 0 <= d["x"] <= 1 and 0 <= d["y"] <= 1 and d["confidence"] >= 0.5
+
+
+@pytest.mark.parametrize("body,status", [(b"", 422), (b"not an image", 415), (_png(np.full((200, 200), 90)), 422),
+                                         (_png(np.random.default_rng(0).integers(0, 255, (20, 20))), 422)])
+def test_bad_uploads_are_explained(body, status):
+    r = client.post("/api/detect", content=body)
+    assert r.status_code == status and len(r.json()["detail"]) > 15
+
+
+def test_oversized_upload_is_refused_before_reading():
+    assert client.post("/api/detect", content=b"x", headers={"content-length": str(40 * 1024 * 1024)}).status_code == 413
+
+
+def test_path_starts_at_the_storm_and_verifies(cid):
+    h = client.get(f"/api/cyclones/{cid}").json()["history"]
+    p = client.post("/api/predict/path", json={"cyclone_id": cid, "at": h[4]["time"]}).json()
+    assert [x["lead_h"] for x in p["points"]] == [12, 24, 36, 48, 72]
+    radii = [x["radius_km"] for x in p["points"]]
+    assert radii == sorted(radii)
+    seen = {x["time"] for x in h}
+    assert all((x["observed"] is not None) == (x["valid_time"] in seen) for x in p["points"])
+
+
+def test_history_and_regions():
+    storms = client.get("/api/history").json()["storms"]
+    assert len(storms) > 1900 and all("track" not in s for s in storms)
+    mocha = next(s for s in storms if s["id"] == "IO012023")
+    assert "Myanmar" in mocha["areas"] and mocha["peak_vmax"] == 145
+    assert len(client.get("/api/history/IO012023").json()["track"]) == 25
+    assert client.get("/api/history/NOPE").status_code == 404
+    r = client.get("/api/regions", params={"at": "2023-05-13T00:00:00"}).json()
+    assert r["alerts"][0]["basin"] == "NIO" and r["alerts"][0]["level"] == "RED" and len(r["alerts"]) == 6
+    assert client.get("/api/regions").status_code == 422
+    assert client.get("/api/regions", params={"at": "soon"}).status_code == 422
+
+
+def test_cloud_layer_is_a_transparent_png(cid):
+    r = client.get(f"/api/cyclones/{cid}/cloud.png")
+    im = Image.open(io.BytesIO(r.content))
+    assert im.mode == "RGBA" and im.getpixel((0, 0))[3] == 0
+
+
+def test_live_serves_the_last_scan_without_the_network():
+    live = client.get("/api/live").json()
+    assert live["scan"] and len(live["scan"]["alerts"]) == 6
+    assert live["scan"]["is_live"] == (live["scan"]["age_minutes"] < 180)
+    assert client.get("/api/live/mosaic.jpg").headers["content-type"] == "image/jpeg"

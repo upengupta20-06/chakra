@@ -1,0 +1,66 @@
+{
+ "scale_km": [
+  [
+   74.835,
+   61.294
+  ],
+  [
+   174.131,
+   136.718
+  ],
+  [
+   290.451,
+   221.324
+  ],
+  [
+   417.759,
+   310.151
+  ],
+  [
+   687.389,
+   491.964
+  ]
+ ],
+ "leads": [
+  {
+   "lead_h": 12,
+   "samples": 7688,
+   "error_km": 74,
+   "persistence_km": 82,
+   "radius_km": 84,
+   "inside_pct": 68.5
+  },
+  {
+   "lead_h": 24,
+   "samples": 6923,
+   "error_km": 165,
+   "persistence_km": 191,
+   "radius_km": 185,
+   "inside_pct": 66.7
+  },
+  {
+   "lead_h": 36,
+   "samples": 6183,
+   "error_km": 266,
+   "persistence_km": 319,
+   "radius_km": 295,
+   "inside_pct": 65.8
+  },
+  {
+   "lead_h": 48,
+   "samples": 5489,
+   "error_km": 374,
+   "persistence_km": 462,
+   "radius_km": 415,
+   "inside_pct": 66.0
+  },
+  {
+   "lead_h": 72,
+   "samples": 4259,
+   "error_km": 578,
+   "persistence_km": 759,
+   "radius_km": 650,
+   "inside_pct": 65.9
+  }
+ ]
+}

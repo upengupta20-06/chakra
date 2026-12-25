@@ -1,9 +1,9 @@
 export const BASINS: Record<string, string> = {
+  NIO: 'North Indian Ocean',
+  WPAC: 'Western Pacific',
   ATLN: 'Atlantic',
   EPAC: 'Eastern Pacific',
-  WPAC: 'Western Pacific',
-  NIO: 'North Indian',
-  SIO: 'South Indian',
+  SIO: 'South Indian Ocean',
   SPAC: 'South Pacific'
 };
 

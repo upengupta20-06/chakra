@@ -1,10 +1,10 @@
 import React from 'react';
 import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Eye } from 'lucide-react';
-import { fetchStructure } from '../services/api';
-import { C, axis, tooltipStyle } from '../lib/chart';
-import { useAsync } from '../lib/useAsync';
-import { Loading, Panel, Problem, Stat } from './Panel';
+import { fetchStructure } from '../../services/api';
+import { C, axis, tooltipStyle } from '../../lib/chart';
+import { useAsync } from '../../lib/useAsync';
+import { Loading, Panel, Problem, Stat } from '../Panel';
 
 export const StructurePanel: React.FC<{ cycloneId: string; at: string }> = ({ cycloneId, at }) => {
   const { data, error, loading } = useAsync(() => fetchStructure(cycloneId, at), [cycloneId, at]);
@@ -34,7 +34,7 @@ export const StructurePanel: React.FC<{ cycloneId: string; at: string }> = ({ cy
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <figure>
-              <figcaption className="text-xs text-slate-300 mb-1">Cloud-top temperature by distance from centre</figcaption>
+              <figcaption className="text-sm text-soft mb-1">Cloud-top temperature by distance from centre</figcaption>
               <div className="h-40">
                 <ResponsiveContainer>
                   <LineChart data={m.profile} margin={{ top: 6, right: 8, bottom: 0, left: -8 }}>
@@ -48,7 +48,7 @@ export const StructurePanel: React.FC<{ cycloneId: string; at: string }> = ({ cy
               </div>
             </figure>
             <figure>
-              <figcaption className="text-xs text-slate-300 mb-1">Rain rate by distance from centre</figcaption>
+              <figcaption className="text-sm text-soft mb-1">Rain rate by distance from centre</figcaption>
               {m.peak_rain_ring_mm_h === null ? (
                 <Problem message="No microwave rain data at this time." className="h-40" />
               ) : (
@@ -67,7 +67,7 @@ export const StructurePanel: React.FC<{ cycloneId: string; at: string }> = ({ cy
             </figure>
           </div>
           {noaa?.matched && (
-            <p className="text-xs text-slate-400">
+            <p className="text-sm text-mute">
               NOAA ADT-HURSAT at this time: CI {noaa.ci_number}, raw T {noaa.raw_t}, {noaa.eye_scene} eye, {noaa.cloud_scene} cloud.
             </p>
           )}

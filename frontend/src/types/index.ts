@@ -225,6 +225,165 @@ export interface Alert {
   reason: string;
 }
 
+export type Level = 'GREEN' | 'YELLOW' | 'ORANGE' | 'RED';
+
+export interface RegionAlert {
+  level: Level;
+  title: string;
+  basin: string;
+  region: string;
+  time: string;
+  recommended: string;
+  systems: number;
+  source: string;
+  cyclone_id: string | null;
+  label: string | null;
+  vmax: number | null;
+  intensity: string | null;
+}
+
+export interface ActiveSystem {
+  cyclone_id: string;
+  label: string;
+  basin: string;
+  lat: number;
+  lon: number;
+  vmax: number;
+  in_archive: boolean;
+}
+
+export interface Regions {
+  time: string;
+  active: ActiveSystem[];
+  alerts: RegionAlert[];
+}
+
+export interface PathPoint {
+  lead_h: number;
+  valid_time: string;
+  latitude: number;
+  longitude: number;
+  radius_km: number;
+  typical_error_km: number;
+  observed?: { latitude: number; longitude: number; error_km: number } | null;
+}
+
+export interface PathForecast {
+  cyclone_id: string;
+  initial_time: string;
+  start: { latitude: number; longitude: number };
+  points: PathPoint[];
+  method: string;
+}
+
+export interface LiveStorm {
+  id: string;
+  lat: number;
+  lon: number;
+  confidence: number;
+  half_deg: number;
+  vmax: number;
+  vmax_range: [number, number];
+  mslp: number;
+  basin: string;
+  region: string;
+  intensity_class: string;
+  intensity_short: string;
+  intensity_color: string;
+  past: { time: string; lat: number; lon: number }[];
+  path: PathPoint[];
+  movement: { speed_kmh: number; bearing_degrees: number; cardinal_direction: string } | null;
+}
+
+export interface LiveScan {
+  time: string;
+  age_minutes: number;
+  is_live: boolean;
+  bundled: boolean;
+  previous_count: number;
+  storms: LiveStorm[];
+  alerts: RegionAlert[];
+  bounds: [[number, number], [number, number]];
+  source: string;
+}
+
+export interface LiveStatus {
+  available: boolean;
+  state: { status: 'idle' | 'running' | 'error'; step: string; progress: number; error: string | null };
+  scan: LiveScan | null;
+}
+
+export interface Pattern {
+  eye: boolean;
+  eye_contrast: number;
+  symmetry_pct: number;
+  cloud_cover_pct: number;
+  core_brightness_pct: number;
+  size_of_image_pct: number;
+}
+
+export interface DetectionResult {
+  cyclone: boolean;
+  confidence: number;
+  cyclone_probability: number;
+  detections: { x: number; y: number; half_w: number; half_h: number; confidence: number; pattern: Pattern }[];
+  width: number;
+  height: number;
+  heat: number[][];
+  notes?: string[];
+}
+
+export interface HistoryStorm {
+  id: string;
+  name: string | null;
+  season: number;
+  basin: string;
+  start: string;
+  end: string;
+  days: number;
+  peak_vmax: number;
+  min_mslp: number | null;
+  formed: [number, number];
+  rapid: boolean;
+  areas: string[];
+  category: string;
+  color: string;
+  in_archive: boolean;
+}
+
+export interface HistoryTrack extends Omit<HistoryStorm, 'category' | 'color' | 'in_archive'> {
+  track: [number, number, number][];
+}
+
+export interface DetectorMetrics {
+  test_seasons: [number, number];
+  scenes: number;
+  with_cyclone: number;
+  auc: number;
+  average_precision: number;
+  accuracy_pct: number;
+  detection_rate_pct: number;
+  false_alarm_pct: number;
+  median_position_error_km: number;
+  by_strength: { group: string; scenes: number; detected_pct: number }[];
+  by_zoom: { group: string; scenes: number; accuracy_pct: number; median_position_error_km: number }[];
+  confidence_histogram: { from: number; to: number; cyclone: number; none: number }[];
+}
+
+export interface LiveMetrics {
+  seasons: [number, number];
+  scans: number;
+  cyclones: number;
+  detected_pct: number;
+  detected_strong_pct: number;
+  false_per_scan: number;
+  precision_pct: number;
+  median_position_error_km: number;
+  wind_mae: number;
+  wind_rmse: number;
+  wind_coverage_pct: number;
+}
+
 export interface SystemStatus {
   version: string;
   model: string | null;
@@ -236,11 +395,18 @@ export interface SystemStatus {
   last_time: string | null;
   imagery: boolean;
   analog_library: boolean;
+  detector: boolean;
+  path_model: boolean;
+  live_scanning: boolean;
+  history_storms: number;
 }
 
 type CI = [number, number];
 
 export interface Performance {
+  detector: { metrics: DetectorMetrics } | null;
+  path: { leads: { lead_h: number; samples: number; error_km: number; persistence_km: number; radius_km: number; inside_pct: number }[] } | null;
+  live: { metrics: LiveMetrics } | null;
   test_seasons: [number, number];
   evaluation_samples: number;
   evaluation_storms: number;

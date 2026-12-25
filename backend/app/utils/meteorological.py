@@ -6,13 +6,13 @@ KT_PER_KMH = 1 / 1.852
 
 # (lower bound in kt, full name, short name, colour, severity)
 SCALE = [
-    (0, "Tropical Depression", "TD", "#60a5fa", "Low"),
-    (34, "Tropical Storm", "TS", "#34d399", "Moderate"),
-    (64, "Category 1", "CAT 1", "#facc15", "High"),
-    (83, "Category 2", "CAT 2", "#fb923c", "Very High"),
-    (96, "Category 3", "CAT 3", "#f87171", "Severe (Major)"),
-    (113, "Category 4", "CAT 4", "#c084fc", "Extreme (Major)"),
-    (137, "Category 5", "CAT 5", "#f43f5e", "Catastrophic"),
+    (0, "Tropical Depression", "TD", "#39A9E8", "Low"),
+    (34, "Tropical Storm", "TS", "#20D6C5", "Moderate"),
+    (64, "Category 1", "CAT 1", "#F5DE6B", "High"),
+    (83, "Category 2", "CAT 2", "#FFB547", "Very High"),
+    (96, "Category 3", "CAT 3", "#FF8A4C", "Severe (Major)"),
+    (113, "Category 4", "CAT 4", "#FF625F", "Extreme (Major)"),
+    (137, "Category 5", "CAT 5", "#F0408C", "Catastrophic"),
 ]
 
 

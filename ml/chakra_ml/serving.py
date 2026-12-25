@@ -64,6 +64,37 @@ def track_features(vmax, mslp, lat, lon, basin: str, day_of_year: int) -> np.nda
     return out.astype(np.float32)
 
 
+PATH_LEADS = (12, 24, 36, 48, 72)  # hours
+
+
+def path_features(lat, lon, vmax, basin: str, day_of_year: int) -> np.ndarray:
+    """Inputs of the path model from up to four 6-hourly fixes, oldest first (NaN if absent).
+
+    Motion is east and poleward in km per 6 h, so both hemispheres share one model.
+    """
+    sign = 1.0 if lat[-1] >= 0 else -1.0
+    steps = []
+    for k in range(1, 4):
+        a, b = -1 - k, -k
+        if len(lat) > k and np.isfinite(lat[a]) and np.isfinite(lat[b]):
+            east = ((lon[b] - lon[a] + 180) % 360 - 180) * 111.2 * np.cos(np.radians(lat[b]))
+            steps.append((east, sign * (lat[b] - lat[a]) * 111.2, 1.0))
+        else:
+            steps.append((*steps[-1][:2], 0.0) if steps else (0.0, 0.0, 0.0))  # hold the newest known motion
+    phase = 2 * np.pi * ((day_of_year + (0 if sign > 0 else 182)) % 365) / 365
+    onehot = [float(basin == b) for b in ("ATLN", "EPAC", "WPAC", "NIO", "SIO", "SPAC")]
+    return np.array([v for s in steps for v in s] + [
+        abs(lat[-1]), np.sin(np.radians(lon[-1])), np.cos(np.radians(lon[-1])), vmax, np.sin(phase), np.cos(phase), *onehot,
+    ], np.float32)
+
+
+def displace(lat: float, lon: float, east_km: np.ndarray, poleward_km: np.ndarray):
+    """Move a point. Returns latitudes and longitudes (not wrapped, so paths stay continuous)."""
+    sign = 1.0 if lat >= 0 else -1.0
+    new = np.clip(lat + sign * poleward_km / 111.2, -80, 80)
+    return new, lon + east_km / (111.2 * np.cos(np.radians((lat + new) / 2)))
+
+
 class Runtime:
     def __init__(self, path: Path, threads: int = 0):
         opt = ort.SessionOptions()

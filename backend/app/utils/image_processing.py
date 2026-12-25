@@ -46,3 +46,41 @@ def overlay_signed(base: np.ndarray, effect: np.ndarray, limit: float) -> np.nda
     tint = np.where(e > 0, np.array([255, 70, 60]), np.array([60, 130, 255]))
     a = np.abs(e) * 0.75
     return (grey * (1 - a) + tint * a).astype(np.uint8)
+
+
+def cloud_png(kelvin: np.ndarray, lat: float) -> bytes:
+    """Infrared crop as an RGBA map layer: clear sky transparent, deep cloud bright, edges feathered.
+
+    Rows are resampled from equal latitude to equal Mercator spacing, which is how a
+    web map stretches an image between its corners.
+    """
+    size, half = 512, 64 * 0.07
+    merc = np.arcsinh(np.tan(np.radians(np.array([lat + half, lat - half]))))
+    lats = np.degrees(np.arctan(np.sinh(np.linspace(*merc, size))))
+    t = np.where(np.isfinite(kelvin), kelvin, 300.0)
+    big = np.asarray(Image.fromarray(t.astype(np.float32), "F").resize((size, size), Image.Resampling.BICUBIC))
+    rows = np.clip((lat + half - lats) / (2 * half) * size - 0.5, 0, size - 1)
+    lo = np.floor(rows).astype(int)
+    f = (rows - lo)[:, None]
+    t = big[lo] * (1 - f) + big[np.minimum(lo + 1, size - 1)] * f
+
+    stops = [(188, "#fff4e6"), (198, "#ff625f"), (208, "#ff9d4d"), (218, "#ffd166"), (230, "#eaf7fb"), (245, "#b9dbe6"),
+             (275, "#6f9aad")]
+    x = [s[0] for s in stops]
+    lut = np.array([_rgb(s[1]) for s in stops], np.float32)
+    rgb = np.stack([np.interp(t, x, lut[:, c]) for c in range(3)], -1)
+    alpha = np.clip((285 - t) / 40, 0, 1) ** 0.8
+    yy, xx = np.mgrid[-1 : 1 : size * 1j, -1 : 1 : size * 1j]
+    alpha *= np.clip((1.0 - np.hypot(xx, yy)) / 0.22, 0, 1)
+    out = np.dstack([rgb, 255 * 0.95 * alpha]).astype(np.uint8)
+    buf = io.BytesIO()
+    Image.fromarray(out, "RGBA").save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def tint(counts: np.ndarray) -> np.ndarray:
+    """Global mosaic counts (cold bright) in the portal's colours: navy sea, pale cloud, warm-coloured deep tops."""
+    stops = [(0, "#0b151d"), (90, "#101f2b"), (130, "#1d3a4b"), (165, "#5d8fa5"), (195, "#d3e8ef"), (208, "#ffffff"),
+             (216, "#ffd166"), (226, "#ff9d4d"), (238, "#ff625f"), (255, "#fff4e6")]
+    lut = np.stack([np.interp(np.arange(256), [s[0] for s in stops], [_rgb(s[1])[c] for s in stops]) for c in range(3)], -1)
+    return lut.astype(np.uint8)[counts]

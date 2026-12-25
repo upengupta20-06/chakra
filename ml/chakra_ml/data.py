@@ -109,7 +109,7 @@ def forecast_table(meta: pd.DataFrame):
     idx = sequence_index(meta, STEPS)
     v, p = meta["Vmax"].to_numpy(float), meta["MSLP"].to_numpy(float)
     la, lo = meta["latitude"].to_numpy(float), meta["lon"].to_numpy(float)
-    doy, basin = meta["time"].dt.dayofyear.to_numpy(), meta["data_set"].to_numpy()
+    doy, basin = meta["time"].dt.day_of_year.to_numpy(), meta["data_set"].to_numpy()
 
     def at(a, rows):
         return np.where(rows < 0, np.nan, a[rows])

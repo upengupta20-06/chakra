@@ -1,15 +1,15 @@
 import React from 'react';
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { TrendingUp } from 'lucide-react';
-import { CycloneDetail } from '../types';
-import { predictForecast } from '../services/api';
-import { C, axis, tooltipStyle } from '../lib/chart';
-import { signed, utc } from '../lib/format';
-import { useAsync } from '../lib/useAsync';
-import { Key, Loading, Panel, Problem } from './Panel';
+import { CycloneDetail } from '../../types';
+import { predictForecast } from '../../services/api';
+import { C, axis, tooltipStyle } from '../../lib/chart';
+import { signed, utc } from '../../lib/format';
+import { useAsync } from '../../lib/useAsync';
+import { Key, Loading, Panel, Problem } from '../Panel';
 
 const HOUR = 3_600_000;
-const LEVEL = { HIGH: '#f87171', ELEVATED: '#fbbf24', LOW: '#94a3b8' };
+const LEVEL = { HIGH: '#FF625F', ELEVATED: '#FFB547', LOW: '#C4D1D8' };
 
 export const ForecastPanel: React.FC<{ storm: CycloneDetail }> = ({ storm }) => {
   const { data, error, loading } = useAsync(
@@ -63,36 +63,36 @@ export const ForecastPanel: React.FC<{ storm: CycloneDetail }> = ({ storm }) => 
                 <Area dataKey="range" name="90% interval" fill={C.model} fillOpacity={0.18} stroke="none" isAnimationActive={false} activeDot={false} />
                 <Line dataKey="past" name="Observed" stroke={C.observed} strokeWidth={2} dot={false} isAnimationActive={false} />
                 <Line dataKey="forecast" name="Forecast" stroke={C.model} strokeWidth={2} dot={false} isAnimationActive={false} />
-                <Line dataKey="actual" name="What happened" stroke="none" dot={{ r: 4.5, fill: C.baseline, stroke: '#0b101b', strokeWidth: 2 }} isAnimationActive={false} />
+                <Line dataKey="actual" name="What happened" stroke="none" dot={{ r: 4.5, fill: C.baseline, stroke: '#1D303B', strokeWidth: 2 }} isAnimationActive={false} />
                 <ReferenceLine x={0} stroke={C.cursor} strokeDasharray="3 3" />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
           <div className="space-y-3">
             <div className="bg-well border border-line rounded p-3">
-              <div className="text-xs text-slate-400">Chance of rapid intensification</div>
+              <div className="text-sm text-mute">Chance of rapid intensification</div>
               <div className="text-2xl font-semibold tabular-nums" style={{ color: LEVEL[data.ri.level] }}>
                 {Math.round(data.ri.probability * 100)}%
               </div>
-              <div className="text-xs text-slate-400">
+              <div className="text-sm text-mute">
                 {data.ri.times_climatology < 0.5 ? 'Well below' : `${data.ri.times_climatology}×`} the usual {Math.round(data.ri.base_rate * 100)}%. Means +30 kt or
                 more in 24 h.
               </div>
             </div>
-            <table className="w-full text-xs tabular-nums">
+            <table className="w-full text-sm tabular-nums">
               <thead>
-                <tr className="text-slate-400 text-left">
+                <tr className="text-mute text-left">
                   <th className="font-normal pb-1">Lead</th>
                   <th className="font-normal pb-1">Wind</th>
                   <th className="font-normal pb-1">90% interval</th>
                 </tr>
               </thead>
-              <tbody className="text-slate-200">
+              <tbody className="text-ink">
                 {data.leads.map((l) => (
                   <tr key={l.lead_h} className="border-t border-line">
                     <td className="py-1">+{l.lead_h} h</td>
                     <td className="py-1">{Math.round(l.vmax)} kt</td>
-                    <td className="py-1 text-slate-400">{Math.round(l.low)} to {Math.round(l.high)}</td>
+                    <td className="py-1 text-mute">{Math.round(l.low)} to {Math.round(l.high)}</td>
                   </tr>
                 ))}
               </tbody>

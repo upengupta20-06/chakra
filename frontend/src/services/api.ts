@@ -1,6 +1,6 @@
 import {
-  Alert, AnalogResult, CycloneDetail, CycloneSummary, Explanation, ForecastResult, NoaaRecord, Performance,
-  PredictionResult, SatelliteFrame, Structure, SystemStatus, Timeline
+  Alert, AnalogResult, CycloneDetail, CycloneSummary, DetectionResult, Explanation, ForecastResult, HistoryStorm, HistoryTrack,
+  LiveStatus, NoaaRecord, PathForecast, Performance, PredictionResult, Regions, SatelliteFrame, Structure, SystemStatus, Timeline
 } from '../types';
 
 const BASE = '/api';
@@ -10,7 +10,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     res = await fetch(BASE + path, init);
   } catch {
-    throw new Error('Cannot reach the Chakra API. Is the backend running?');
+    throw new Error('Cannot reach the analysis server. Is the backend running?');
   }
   if (!res.ok) {
     const body = await res.json().catch(() => null);
@@ -43,3 +43,18 @@ export const fetchExplanation = (cyclone_id: string, at: string | undefined, bas
   post<Explanation>('/explain', { cyclone_id, at, base_channel });
 export const fetchAnalogs = (cyclone_id: string, at?: string, limit = 5) =>
   post<AnalogResult>('/similar', { cyclone_id, at, limit });
+
+export const predictPath = (cyclone_id: string, at?: string) => post<PathForecast>('/predict/path', { cyclone_id, at });
+export const fetchArchiveDetection = (id: string, at?: string) => request<DetectionResult>(storm(id, '/detection', at));
+export const cloudUrl = (id: string, at: string) => BASE + storm(id, '/cloud.png', at);
+
+export const fetchRegions = (at: string) => request<Regions>(`/regions?at=${encodeURIComponent(at)}`);
+export const fetchHistory = () => request<{ storms: HistoryStorm[] }>('/history');
+export const fetchHistoryTrack = (id: string) => request<HistoryTrack>(`/history/${encodeURIComponent(id)}`);
+
+export const detectImage = (file: Blob) =>
+  request<DetectionResult>('/detect', { method: 'POST', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file });
+
+export const fetchLive = () => request<LiveStatus>('/live');
+export const startScan = () => request<LiveStatus>('/live/scan', { method: 'POST' });
+export const mosaicUrl = (time: string) => `${BASE}/live/mosaic.jpg?t=${encodeURIComponent(time)}`;

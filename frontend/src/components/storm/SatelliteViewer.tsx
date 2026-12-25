@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Pause, Play, Satellite } from 'lucide-react';
-import { SatelliteFrame } from '../types';
-import { SENSORS, SensorCode, fmtDayHour } from '../lib/format';
-import { Loading, Panel, Problem } from './Panel';
+import { SatelliteFrame } from '../../types';
+import { SENSORS, SensorCode, fmtDayHour } from '../../lib/format';
+import { Loading, Panel, Problem } from '../Panel';
 
 const ABOUT: Record<SensorCode, { text: string; unit: string; ramp: string }> = {
   IR1: { text: 'Cloud-top temperature. The colder the top, the deeper the storm cloud.', unit: 'K', ramp: '300 K dark, 188 K white' },
@@ -47,24 +47,24 @@ export const SatelliteViewer: React.FC<SatelliteViewerProps> = ({ frames, isLoad
             <div className="relative aspect-square rounded overflow-hidden border border-line bg-black">
               <img src={main.image_url} alt={`${main.name}, ${frame.timestep_label}`} className="w-full h-full" />
               {!main.has_data && (
-                <div className="absolute inset-0 flex items-center justify-center text-sm text-slate-300">
+                <div className="absolute inset-0 flex items-center justify-center text-sm text-soft">
                   {sensor === 'VIS' ? 'Night: no visible light' : 'No data'}
                 </div>
               )}
-              <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/70 text-xs text-slate-100 tabular-nums">
+              <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/70 text-sm text-ink tabular-nums">
                 {fmtDayHour(frame.time)} UTC
               </div>
             </div>
             <div className="grid grid-cols-4 sm:grid-cols-2 gap-2 content-start">
               {SENSORS.map((s) => (
                 <button key={s.code} onClick={() => setSensor(s.code)} aria-pressed={sensor === s.code} className="text-left">
-                  <img src={frame.channels[s.code].image_url} alt="" className={`w-full aspect-square rounded border-2 ${sensor === s.code ? 'border-cyan-400' : 'border-line hover:border-slate-500'}`} />
-                  <span className="block text-xs text-slate-300 mt-1">{s.name}</span>
+                  <img src={frame.channels[s.code].image_url} alt="" className={`w-full aspect-square rounded border-2 ${sensor === s.code ? 'border-cyan' : 'border-line hover:border-mute/50'}`} />
+                  <span className="block text-sm text-soft mt-1">{s.name}</span>
                 </button>
               ))}
-              <div className="col-span-4 sm:col-span-2 text-xs text-slate-300 leading-relaxed">
+              <div className="col-span-4 sm:col-span-2 text-sm text-soft leading-relaxed">
                 <p>{about.text}</p>
-                <p className="text-slate-400 mt-1">
+                <p className="text-mute mt-1">
                   {main.has_data ? `Here ${main.min} to ${main.max} ${about.unit}. ` : ''}Scale: {about.ramp}.
                 </p>
               </div>
@@ -75,7 +75,7 @@ export const SatelliteViewer: React.FC<SatelliteViewerProps> = ({ frames, isLoad
               onClick={() => setPlaying(!playing)}
               disabled={frames.length < 2}
               aria-label={playing ? 'Pause loop' : 'Play loop'}
-              className="p-1.5 rounded border border-line bg-well text-slate-300 hover:text-white disabled:opacity-40"
+              className="p-1.5 rounded border border-line bg-well text-soft hover:text-white disabled:opacity-40"
             >
               {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
             </button>
@@ -84,12 +84,12 @@ export const SatelliteViewer: React.FC<SatelliteViewerProps> = ({ frames, isLoad
                 key={f.time}
                 onClick={() => { setIndex(i); setPlaying(false); }}
                 aria-pressed={i === index}
-                className={`px-2.5 py-1 rounded text-xs border ${i === index ? 'bg-[#15233c] text-cyan-300 border-[#274270]' : 'bg-well text-slate-400 border-line hover:text-slate-200'}`}
+                className={`px-2.5 py-1 rounded text-sm border ${i === index ? 'bg-cyan/15 text-cyan border-cyan/50' : 'bg-well text-mute border-line hover:text-ink'}`}
               >
                 {f.timestep_label === 'CURRENT' ? 'Now' : f.timestep_label.replace('T-', '−')}
               </button>
             ))}
-            {frames.length < 4 && <span className="text-xs text-slate-400">Earlier frames do not exist: the storm had just formed.</span>}
+            {frames.length < 4 && <span className="text-sm text-mute">Earlier frames do not exist: the storm had just formed.</span>}
           </div>
         </>
       )}

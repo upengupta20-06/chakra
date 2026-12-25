@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from app.services import forecast_service
 from app.services.archive import archive
 from app.services.model_service import model_service
+from app.services.path_service import path_service
 
 router = APIRouter(prefix="/predict", tags=["Prediction"])
 
@@ -33,3 +34,9 @@ def predict_intensity(req: IntensityRequest):
 def predict_forecast(req: StormTime):
     """Wind at +6 to +24 h with intervals, and the probability of rapid intensification."""
     return forecast_service.forecast(req.cyclone_id, archive.row_at(req.cyclone_id, req.at))
+
+
+@router.post("/path")
+def predict_path(req: StormTime):
+    """Projected positions to +72 h, each with the circle that held two thirds of past storms."""
+    return path_service.for_storm(req.cyclone_id, archive.row_at(req.cyclone_id, req.at))

@@ -28,6 +28,8 @@ class Settings:
         # "physical" asserts that an archive without unit metadata holds K / K / reflectance / mm/h
         self.ARCHIVE_UNITS = os.getenv("ARCHIVE_UNITS", "").strip().lower()
         self.MODEL_PATH = _path("MODEL_PATH", ROOT / "models")
+        # The detector, path model and test results stay available when MODEL_PATH is a legacy file
+        self.MODEL_DIR = self.MODEL_PATH if self.MODEL_PATH.is_dir() else ROOT / "models"
         self.TRAIN_Y_PATH = _path("TRAIN_Y_PATH", self.DATA_ROOT / "y_train.npy")
         noaa = os.getenv("NOAA_DATA_PATH", "").strip()
         self.NOAA_DATA_PATH = Path(noaa) if noaa else None

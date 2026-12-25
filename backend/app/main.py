@@ -3,13 +3,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.api import alerts, cyclones, explain, performance, predict
+from app.api import alerts, cyclones, explain, history, live, performance, predict
 from app.config import ROOT, settings
 from app.services.archive import archive
+from app.services.detection_service import detection_service
+from app.services.history_service import history_service
+from app.services.live_service import live_service
 from app.services.model_service import model_service
+from app.services.path_service import path_service
 from app.services.similarity_service import similarity_service
 
-VERSION = "2.0.0"
+VERSION = "3.0.0"
 app = FastAPI(
     title="Chakra API",
     description="Tropical cyclone intensity, short-range forecasts and explanations from satellite imagery.",
@@ -17,7 +21,7 @@ app = FastAPI(
 )
 app.add_middleware(CORSMiddleware, allow_origins=settings.CORS_ORIGINS, allow_methods=["GET", "POST"], allow_headers=["*"])
 app.add_middleware(GZipMiddleware, minimum_size=1024)
-for module in (cyclones, predict, explain, performance, alerts):
+for module in (live, cyclones, predict, explain, history, performance, alerts):
     app.include_router(module.router, prefix="/api")
 
 
@@ -36,6 +40,8 @@ def status():
         "first_time": m["time"].min().isoformat() if len(m) else None,
         "last_time": m["time"].max().isoformat() if len(m) else None,
         "imagery": archive.images is not None, "analog_library": similarity_service.db is not None,
+        "detector": detection_service.det is not None, "path_model": path_service.net is not None,
+        "live_scanning": live_service.available, "history_storms": len(history_service.storms),
     }
 
 

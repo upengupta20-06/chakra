@@ -1,0 +1,42 @@
+[
+ {
+  "file": "mocha.jpg",
+  "title": "Mocha",
+  "note": "Bay of Bengal, 13 May 2023"
+ },
+ {
+  "file": "biparjoy.jpg",
+  "title": "Biparjoy",
+  "note": "Arabian Sea, 11 June 2023"
+ },
+ {
+  "file": "freddy.jpg",
+  "title": "Freddy",
+  "note": "South Indian Ocean, 19 Feb 2023"
+ },
+ {
+  "file": "milton.jpg",
+  "title": "Milton",
+  "note": "Gulf of Mexico, 8 Oct 2024"
+ },
+ {
+  "file": "remal.jpg",
+  "title": "Remal",
+  "note": "Bay of Bengal, 26 May 2024"
+ },
+ {
+  "file": "winter-storm.jpg",
+  "title": "Winter storm",
+  "note": "North Atlantic, 10 Jan 2024. Not a tropical cyclone"
+ },
+ {
+  "file": "monsoon-cloud.jpg",
+  "title": "Monsoon cloud",
+  "note": "Bay of Bengal, 20 July 2022. No cyclone"
+ },
+ {
+  "file": "open-ocean.jpg",
+  "title": "Open ocean",
+  "note": "Central Pacific, 14 March 2023. No cyclone"
+ }
+]
