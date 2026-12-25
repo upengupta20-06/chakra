@@ -56,5 +56,6 @@ export const detectImage = (file: Blob) =>
   request<DetectionResult>('/detect', { method: 'POST', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file });
 
 export const fetchLive = () => request<LiveStatus>('/live');
-export const startScan = () => request<LiveStatus>('/live/scan', { method: 'POST' });
+export const startScan = (at?: string) =>
+  request<LiveStatus>(`/live/scan${at ? `?at=${encodeURIComponent(at)}` : ''}`, { method: 'POST' });
 export const mosaicUrl = (time: string) => `${BASE}/live/mosaic.jpg?t=${encodeURIComponent(time)}`;

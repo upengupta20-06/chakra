@@ -15,13 +15,14 @@ from datetime import datetime, timedelta, timezone
 import h5py
 import numpy as np
 
-from .detect import Detector, _peaks, normalise, resize
+from .detect import STRIDE, Detector, _peaks, normalise
 from .satellite import _download
 from .serving import Runtime
 
 BUCKET = "https://noaa-gmgsi-pds.s3.amazonaws.com/"
 TOP = 50.0  # degrees of latitude scanned either side of the equator
-SCAN_DEG = (0.28, 0.20)  # degrees per detector pixel
+SCAN_DEG = (0.28, 0.20, 0.14)  # degrees per detector pixel
+TILE, STEP, EDGE = 128, 64, 10  # detector scene, spacing and the border where finds are left to the next tile
 MATCH_KM = 450  # furthest a storm is allowed to move in six hours
 
 
@@ -74,37 +75,59 @@ class Mosaic:
         return self.kelvin(self.sample(lat - o, lon + o)).astype(np.float32)
 
 
-def sweep(det: Detector, m: Mosaic, floor: float = 0.05) -> list[dict]:
-    """Every candidate on the globe, with raw score. The map is padded so the date line is not an edge."""
-    views = []
-    for deg in SCAN_DEG:
-        rows = int(2 * TOP / deg) // 32 * 32
-        cols = int(np.ceil(400 / deg / 32)) * 32
-        half = rows * deg / 2
+def sweep(det: Detector, m: Mosaic, near: list[dict] | None = None, floor: float = 0.05) -> list[dict]:
+    """Every candidate on the globe with its raw score, or only those around given places.
+
+    The globe is cut into overlapping scenes like the ones the detector was trained on,
+    each with its own contrast. Setting contrast once for the whole planet loses storms
+    that are less extreme than the coldest thunderstorms of the day.
+    """
+    found: list[dict] = []
+    for view, deg in enumerate(SCAN_DEG):
+        rows = int(np.ceil((2 * TOP / deg - TILE) / STEP)) * STEP + TILE
+        cols = round(360 / deg / STEP) * STEP + TILE + STEP  # overlap itself, so the date line is not an edge
+        top, left = rows * deg / 2, -180 - STEP / 2 * deg
         fine = 2  # average 2 x 2 samples per pixel
-        lat = half - (np.arange(rows * fine) + 0.5) * deg / fine
-        lon = -200 + (np.arange(cols * fine) + 0.5) * deg / fine
-        x = resize(m.sample(lat, lon).astype(np.float32), rows, cols)
-        # Contrast is set by the tropics, not by frozen high latitudes
-        t = x[np.abs(half - (np.arange(rows) + 0.5) * deg) < 35]
-        x = normalise(np.clip(x, *np.percentile(t, [1, 99.5])))
-        out = det.raw(x[None])
-        heat, box = out["heat"][0], out["box"][0]
-        found = []
-        for r, c in _peaks(heat, floor):
-            dy, dx, logh = box[r, c]
-            lo = -200 + (c + 0.5 + dx) * 8 * deg
-            if -180 <= lo < 180:
-                found.append({"lat": float(half - (r + 0.5 + dy) * 8 * deg), "lon": float(lo),
-                              "score": float(heat[r, c]), "half_deg": float(np.exp(logh) * 8 * deg)})
-        views.append(found)
+        lat = np.clip(top - (np.arange(rows * fine) + 0.5) * deg / fine, -TOP - 4, TOP + 4)
+        lon = left + (np.arange(cols * fine) + 0.5) * deg / fine
+        x = m.sample(lat, lon).astype(np.float32).reshape(rows, fine, cols, fine).mean(axis=(1, 3))
+        tiles = [(r, c) for r in range(0, rows - TILE + 1, STEP) for c in range(0, cols - TILE + 1, STEP)]
+        if near is not None:
+            reach = (TILE / 2 * deg) * 111.2 + MATCH_KM
+            mid = [{"lat": top - (r + TILE / 2) * deg, "lon": left + (c + TILE / 2) * deg} for r, c in tiles]
+            tiles = [t for t, p in zip(tiles, mid) if any(distance_km(p, d) < reach for d in near)]
+        if not tiles:
+            continue
+        out = det.raw(np.stack([normalise(x[r : r + TILE, c : c + TILE]) for r, c in tiles]))
+        for (r0, c0), heat, box in zip(tiles, out["heat"], out["box"]):
+            for r, c in _peaks(heat, floor):
+                dy, dx, logh = box[r, c]
+                py, px = (r + 0.5 + dy) * STRIDE, (c + 0.5 + dx) * STRIDE
+                if EDGE <= px <= TILE - EDGE and EDGE <= py <= TILE - EDGE:
+                    found.append({"lat": float(top - (r0 + py) * deg), "lon": float((left + (c0 + px) * deg + 180) % 360 - 180),
+                                  "score": float(heat[r, c]), "half_deg": float(np.exp(logh) * STRIDE * deg), "view": view})
+    return fuse(found)
+
+
+def fuse(found: list[dict]) -> list[dict]:
+    """One entry per storm. Its score is the mean over scales of the best find, so all scales must agree."""
+    groups: list[list[dict]] = []
+    for d in sorted(found, key=lambda d: -d["score"]):
+        home = next((g for g in groups if distance_km(d, g[0]) < 300), None)
+        if home is None:
+            groups.append([d])
+        else:
+            home.append(d)
     out = []
-    for a in views[0]:
-        b = min(views[1], key=lambda d: distance_km(a, d), default=None)
-        if b and distance_km(a, b) < 300:
-            w = np.array([a["score"], b["score"]])
-            mean = {k: float(np.average([a[k], b[k]], weights=w)) for k in ("lat", "lon", "half_deg")}
-            out.append({**mean, "score": float(w.mean())})
+    for g in groups:
+        w = np.array([d["score"] for d in g])
+        east = np.array([(d["lon"] - g[0]["lon"] + 180) % 360 - 180 for d in g])
+        best = [max((d["score"] for d in g if d["view"] == v), default=0.0) for v in range(len(SCAN_DEG))]
+        out.append({
+            "lat": float(np.average([d["lat"] for d in g], weights=w)), "score": float(np.mean(best)),
+            "lon": float((g[0]["lon"] + np.average(east, weights=w) + 180) % 360 - 180),
+            "half_deg": float(np.average([d["half_deg"] for d in g], weights=w)),
+        })
     return sorted(out, key=lambda d: -d["score"])
 
 
@@ -148,6 +171,10 @@ def estimate(net: Runtime, storm: dict, past: list[dict | None], mosaics: list[M
 def scan(det: Detector, net: Runtime, cal: dict, when: datetime | None = None,
          progress: Callable[[str, float], None] = lambda text, share: None) -> tuple[dict, Mosaic]:
     """The full live product. cal holds the confidence and interval corrections measured on past storms."""
+    def chance(score: float) -> float:
+        s = np.clip(score, 1e-6, 1 - 1e-6)
+        return float(1 / (1 + np.exp(-(cal["slope"] * np.log(s / (1 - s)) + cal["intercept"]))))
+
     progress("Looking for the newest mosaic", 0.05)
     when = when or latest()
     mosaics, sweeps = [], []
@@ -155,11 +182,10 @@ def scan(det: Detector, net: Runtime, cal: dict, when: datetime | None = None,
         t = when - timedelta(hours=6 * k)
         progress(f"Scanning {t:%d %b %H:%M} UTC", 0.1 + 0.2 * k)
         mosaics.append(Mosaic(t))
-        sweeps.append(sweep(det, mosaics[-1]))
-
-    def chance(score: float) -> float:
-        s = np.clip(score, 1e-6, 1 - 1e-6)
-        return float(1 / (1 + np.exp(-(cal["slope"] * np.log(s / (1 - s)) + cal["intercept"]))))
+        # The present and the previous scan cover the globe. Older ones only follow what the present one found.
+        near = None if k < 2 else [d for d in sweeps[0] if chance(d["score"]) >= 0.1]
+        sweeps.append(sweep(det, mosaics[-1], near))
+    before = sum(chance(d["score"]) >= 0.5 for d in sweeps[1])
 
     progress("Estimating wind", 0.92)
     storms = []
@@ -177,6 +203,5 @@ def scan(det: Detector, net: Runtime, cal: dict, when: datetime | None = None,
             "vmax": round(max(0.0, float(q[1])), 0), "vmax_range": [round(max(0.0, float(q[0]) - m)), round(float(q[2]) + m)],
             "mslp": round(float(out["mslp"][0])), "past": fixes,
         })
-    before = sum(chance(d["score"]) >= 0.5 for d in sweeps[1])
     progress("Done", 1.0)
     return {"time": when.isoformat(), "storms": storms, "previous_count": int(before)}, mosaics[0]

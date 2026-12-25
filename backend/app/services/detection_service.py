@@ -83,29 +83,48 @@ class DetectionService:
         return np.round(self.det.raw(resize(normalise(grey), nh, nw)[None])["heat"][0], 3).tolist()
 
 
+_R = np.linspace(0.04, 0.6, 15)  # ring radii, as a share of the box half-width
+_T = np.arange(24) * np.pi / 12
+_DY, _DX = np.outer(_R, np.sin(_T)), np.outer(_R, np.cos(_T))
+
+
 def pattern(grey: np.ndarray, x: float, y: float, half: float) -> Dict[str, Any]:
-    """What the cloud pattern inside a detection looks like, measured from pixels in rings around its centre."""
+    """What the cloud inside a detection looks like, measured from pixels in rings around the storm's own centre."""
     n = 96
     side = max(8, int(round(2 * half)))
-    pad = side
-    g = np.pad(normalise(grey) * 0.27 + 0.45, pad, mode="edge")
-    r0, c0 = int(round(y - half)) + pad, int(round(x - half)) + pad
-    r0, c0 = max(0, r0), max(0, c0)
+    g = np.pad(normalise(grey) * 0.27 + 0.45, side, mode="edge")
+    r0, c0 = (max(0, int(round(v - half)) + side) for v in (y, x))
     z = resize(g[r0 : r0 + side, c0 : c0 + side], n, n)
-    yy, xx = np.mgrid[:n, :n] - (n - 1) / 2
-    # Refine to the brightest disc: boxes are centred to within a cell, not a pixel
-    rad = np.hypot(xx, yy) / (n / 2)
-    ring = np.array([z[(rad >= a) & (rad < a + 0.1)].mean() for a in np.arange(0, 1, 0.1)])
-    k = int(ring[:6].argmax())
-    eye = float(ring[k] - z[rad < 0.12].min()) if k >= 1 else 0.0
-    octant = np.digitize(np.arctan2(yy, xx), np.linspace(-np.pi, np.pi, 9)[1:-1])
-    band = (rad >= 0.2) & (rad < 0.7)
-    uneven = float(np.std([z[band & (octant == i)].mean() for i in range(8)]))
-    cover = float(np.mean(z[rad < 1] > 0.6))
+
+    def polar(cy: float, cx: float) -> np.ndarray:
+        """(rings, directions) brightness about a centre given in box units."""
+        i = np.clip(((_DY + cy + 1) / 2 * n).astype(int), 0, n - 1)
+        j = np.clip(((_DX + cx + 1) / 2 * n).astype(int), 0, n - 1)
+        return z[i, j]
+
+    # The box is only centred to within a cell, so look for the real centre near its middle.
+    # An eye settles it: a dark spot enclosed by bright cloud on every side.
+    def enclosure(c: tuple) -> tuple:
+        p = polar(*c)
+        sides = p.reshape(len(_R), 8, 3).mean(axis=2).min(axis=1)  # the weakest direction of each ring
+        k = 2 + int(sides[2:9].argmax())
+        return float(sides[k] - p[0].mean()), float(sides[k])
+
+    shifts = np.linspace(-0.35, 0.35, 29)
+    spots = {(a, b): enclosure((a, b)) for a in shifts for b in shifts if np.hypot(a, b) <= 0.35}
+    centre = max(spots, key=lambda c: spots[c][0])
+    contrast, wall = spots[centre]
+    # On storms of known strength, 0.25 shows an eye in half of major storms and one in twenty tropical storms
+    eye = contrast > 0.25 and wall > 0.6
+    if not eye:  # otherwise the centre is where the rings are most even
+        centre = min(spots, key=lambda c: polar(*c)[:9].std(axis=1).mean() + 0.05 * np.hypot(*c))
+    p = polar(*centre)
+    ring = p.mean(axis=1)
     return {
-        "eye": bool(k >= 1 and eye > 0.22 and ring[k] > 0.6), "eye_contrast": round(max(0.0, eye), 2),
-        "symmetry_pct": round(100 * float(np.clip(1 - uneven / 0.28, 0, 1))), "cloud_cover_pct": round(100 * cover),
-        "core_brightness_pct": round(100 * float(np.clip(ring[:3].mean(), 0, 1))),
+        "eye": bool(eye), "eye_contrast": round(max(0.0, contrast), 2),
+        "symmetry_pct": round(100 * float(np.clip(1 - p[:10].std(axis=1).mean() / 0.25, 0, 1))),
+        "cloud_cover_pct": round(100 * float(np.mean(z > 0.6))),
+        "core_brightness_pct": round(100 * float(np.clip(ring[2:7].mean(), 0, 1))),
         "size_of_image_pct": round(100 * float(min(1.0, (2 * half) ** 2 / grey.size))),
     }
 

@@ -32,7 +32,8 @@ def examine(when: datetime, det: Detector, net: Runtime, truth: pd.DataFrame) ->
         mosaics = [live.Mosaic(when - timedelta(hours=6 * k)) for k in range(4)]
     except (FileNotFoundError, RuntimeError, OSError):
         return []
-    sweeps = [live.sweep(det, m) for m in mosaics]
+    first = live.sweep(det, mosaics[0])
+    sweeps = [first, *(live.sweep(det, m, [d for d in first if d["score"] > 0.15]) for m in mosaics[1:])]
     now = truth[(truth["time"] == when) & (truth["lat"].abs() < 45)]
     real, vague = now[now["kind"] == 1].to_dict("records"), now[now["kind"] == 0].to_dict("records")
     rows, taken = [], set()

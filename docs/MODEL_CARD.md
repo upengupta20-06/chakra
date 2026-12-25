@@ -1,4 +1,8 @@
-# Model card: Chakra intensity and forecast networks
+# Model card: the Chakra models
+
+Four models: intensity, forecast, detector and path. The first two are described together, the others below.
+
+## Intensity and forecast
 
 | | |
 | --- | --- |
@@ -9,11 +13,11 @@
 | **Training data** | 31,123 fixes of 1,418 storms, 2005 to 2019, all basins |
 | **Test data** | 8,503 fixes of 375 storms, 2022 to 2025 |
 
-## Intended use
+### Intended use
 
 Research, teaching and demonstration. It is not validated for operational warning, and it must not be the basis for safety decisions.
 
-## Performance on held-out seasons
+### Performance on held-out seasons
 
 | Measure | Chakra | Compared with |
 | --- | ---: | ---: |
@@ -24,7 +28,7 @@ Research, teaching and demonstration. It is not validated for operational warnin
 | Wind in 24 h, mean error | **11.6 kt** | 15.1 kt assuming no change, 11.77 kt without imagery |
 | Rapid intensification, AUC | **0.836** | 0.823 without imagery, 0.5 is chance |
 
-### By observed category
+#### By observed category
 
 | Category | Mean error | Bias | Fixes |
 | --- | ---: | ---: | ---: |
@@ -36,7 +40,7 @@ Research, teaching and demonstration. It is not validated for operational warnin
 | Cat 4 | 6.52 kt | -1.7 kt | 359 |
 | Cat 5 | 9.38 kt | -7.2 kt | 55 |
 
-### By basin
+#### By basin
 
 | Basin | Mean error | RMSE | Fixes |
 | --- | ---: | ---: | ---: |
@@ -47,7 +51,7 @@ Research, teaching and demonstration. It is not validated for operational warnin
 | South Pacific | 6.47 kt | 8.55 kt | 801 |
 | Western Pacific | 6.02 kt | 8.14 kt | 2,310 |
 
-### With sensors missing
+#### With sensors missing
 
 | Sensors | RMSE | Truth inside interval | Interval width |
 | --- | ---: | ---: | ---: |
@@ -67,7 +71,7 @@ Research, teaching and demonstration. It is not validated for operational warnin
 | Water vapour | 19.54 kt | 92.6% | 61.5 kt |
 | Visible | 24.77 kt | 91.3% | 95.7 kt |
 
-### Forecast
+#### Forecast
 
 | Lead | Chakra | Track only, no imagery | Persistence | Better than persistence | Truth inside 90% interval |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -76,7 +80,7 @@ Research, teaching and demonstration. It is not validated for operational warnin
 | +18 h | 9.25 kt | 9.41 kt | 12.06 kt | 23.3% (20.96 to 25.72) | 90.3% |
 | +24 h | 11.6 kt | 11.77 kt | 15.1 kt | 23.2% (20.55 to 25.75) | 90.2% |
 
-### Rapid intensification
+#### Rapid intensification
 
 | Measure | Chakra | Track only, no imagery |
 | --- | ---: | ---: |
@@ -85,7 +89,7 @@ Research, teaching and demonstration. It is not validated for operational warnin
 
 610 events in 6,923 test fixes.
 
-## Known weaknesses
+### Known weaknesses
 
 - **The very strongest storms are underestimated**, by 7 kt on average in Category 5. Depressions are overestimated by 3.5 kt.
 - **Imagery adds little to the forecast** beyond what the track already says: 11.6 against 11.8 kt at 24 h. The value of the images is in the current estimate.
@@ -97,7 +101,7 @@ Research, teaching and demonstration. It is not validated for operational warnin
 - **Missing predictors.** No ocean heat, wind shear, humidity profile or land mask.
 - **Forecast start.** The forecast begins from the best-track wind, as if the current analysis were known. In real time that analysis is less certain.
 
-## Method notes
+### Method notes
 
 - Split by season: train to 2019, early stopping on 2020, interval calibration on 2021, test from 2022. No storm appears in two splits.
 - Loss: pinball at 5, 50 and 95% for wind, Huber for pressure and gale radius where a label exists. Samples weighted by the inverse square root of their category's frequency.
@@ -105,3 +109,65 @@ Research, teaching and demonstration. It is not validated for operational warnin
 - Inference averages four 90° rotations.
 - Intervals: conformalised quantile regression ([Romano et al., 2019](https://arxiv.org/abs/1905.03222)), one margin per sensor combination and per lead time.
 - Confidence intervals on the scores: 1,000 bootstrap resamples of whole storms.
+
+## Detector
+
+| | |
+| --- | --- |
+| **Task** | Mark the centres of cyclones of tropical-storm strength or more in one infrared scene, with a confidence |
+| **Input** | Any greyscale infrared image with cold cloud bright. Scale does not need to be known |
+| **Training** | Random scenes, 900 to 5,500 km wide, cut from 6,569 global GridSat-B1 frames. Half are placed on a cyclone. Depressions, remnants and extratropical stages are neither rewarded nor punished |
+| **Size** | About 710,000 parameters |
+
+| Scenes | Result |
+| --- | ---: |
+| Right answer | 94.9% |
+| Cyclones found | 94.4% |
+| False alarms, share of cyclone-free scenes | 4.6% |
+| AUC | 0.9863 |
+| Position error, median | 50 km |
+| Tropical storm, found | 91.4% |
+| Category 1 to 2, found | 99.2% |
+| Category 3 to 5, found | 100.0% |
+| Close-up, under 1,650 km, right answer | 95.2% |
+| Regional, to 3,100 km, right answer | 96.5% |
+| Basin, to 5,500 km, right answer | 92.9% |
+
+- Weak storms are missed more often, and mid-latitude lows can fool it. One of the sample scenes in the portal is such a false alarm.
+- The test uses clean GridSat scenes. Real uploads with colour enhancement, logos or compression will do somewhat worse, although training imitates all three.
+- The figures assume half of all scenes hold a cyclone. For a random picture of the tropics the true chance is lower than the confidence suggests.
+
+### Live scanning
+
+The detector is swept over NOAA's global mosaic at two scales. Each find is followed back 18 hours and its wind read from infrared alone. Confidence and range were set on July to December 2021 and tested on later scans.
+
+| Live scan, end to end | Result |
+| --- | ---: |
+| Scans, cyclones | 260, 267 |
+| Cyclones found (34 kt or more) | 67.4% |
+| Hurricane-force storms found (64 kt or more) | 86.0% |
+| Detections that were real | 78.9% |
+| False detections per scan | 0.18 |
+| Position error, median | 37 km |
+| Wind error, mean and RMSE | 8.5 kt, 11.6 kt |
+| Truth inside the 90% range | 89.4% |
+
+Finds near a depression or remnant are left out of the precision figure, since neither answer would be right.
+
+## Path
+
+| | |
+| --- | --- |
+| **Task** | Position at +12 to +72 h |
+| **Input** | Motion over the last 18 hours, position, season, basin and strength |
+| **Method** | A small network that corrects steady motion. In the tradition of climatology-and-persistence baselines |
+
+| Lead | Error | Steady motion | Cone radius | Inside cone |
+| --- | ---: | ---: | ---: | ---: |
+| +12 h | 74 km | 82 km | 84 km | 68.5% |
+| +24 h | 165 km | 191 km | 185 km | 66.7% |
+| +36 h | 266 km | 319 km | 295 km | 65.8% |
+| +48 h | 374 km | 462 km | 415 km | 66.0% |
+| +72 h | 578 km | 759 km | 650 km | 65.9% |
+
+The cone radius is the distance that held two thirds of storms in 2021. The model has no steering winds, ocean or land, so it cannot foresee a turn caused by them.

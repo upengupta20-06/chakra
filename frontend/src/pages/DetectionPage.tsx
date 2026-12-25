@@ -73,7 +73,9 @@ export const DetectionPage: React.FC<{ performance: Performance | null }> = ({ p
   };
 
   const best = result?.detections[0];
-  const tone = result?.cyclone ? (result.confidence > 0.8 ? C.danger : C.baseline) : '#4CCB8E';
+  // Close to the line is not the same as sure, whichever side it falls
+  const close = !!result && Math.abs(result.cyclone_probability - 0.5) < 0.2;
+  const tone = result?.cyclone ? (close ? C.baseline : C.danger) : close ? '#F5DE6B' : '#4CCB8E';
 
   return (
     <div className="space-y-4 lg:space-y-5">
@@ -157,7 +159,7 @@ export const DetectionPage: React.FC<{ performance: Performance | null }> = ({ p
                   </Ring>
                   <div>
                     <div className="font-num text-2xl font-semibold flex items-center gap-2" style={{ color: tone }}>
-                      {result.cyclone ? 'Cyclone' : <><CircleSlash2 className="w-5 h-5" />No cyclone</>}
+                      {result.cyclone ? 'Cyclone' : <><CircleSlash2 className="w-5 h-5" />No cyclone</>}{close && <span className="text-base font-medium">, uncertain</span>}
                     </div>
                     <p className="text-sm text-soft mt-1">
                       {result.cyclone ? (result.detections.length > 1 ? `${result.detections.length} systems found in the image.` : 'One system found, marked on the image.') : `The strongest signal in the image reached only ${Math.round(result.cyclone_probability * 100)}%.`}
@@ -175,6 +177,7 @@ export const DetectionPage: React.FC<{ performance: Performance | null }> = ({ p
                     </div>
                   </>
                 )}
+                {close && <p className="text-sm text-amber mt-3">This is close to the 50% line. Treat it as a maybe, and check another image or a later one.</p>}
                 {result.notes?.map((n) => <p key={n} className="text-sm text-amber mt-3">{n}</p>)}
                 <p className="text-sm text-mute mt-4">A picture alone does not say how warm the cloud is or how large the area is, so wind speed cannot be read from it. For that, use Live Monitoring or Cyclone Identification.</p>
               </div>

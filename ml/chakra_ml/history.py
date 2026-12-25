@@ -45,6 +45,13 @@ def land_points(topo: dict):
             np.array(names)[np.concatenate([pg, np.arange(len(polys))])])
 
 
+def island(name: str, lon: float) -> str:
+    """Name distant parts of France and the Netherlands for what they are."""
+    if name == "France" and (lon < -20 or lon > 40):
+        return "French Antilles or Guiana" if lon < 0 else "Réunion or Mayotte"
+    return "Caribbean Netherlands" if name == "Netherlands" and lon < -20 else name
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--tracks", type=Path, required=True)
@@ -68,7 +75,7 @@ def main() -> None:
                 continue
             a, b = np.searchsorted(la, [y - 1, y + 1])
             d = np.hypot((la[a:b] - y) * 111.2, ((lo[a:b] - x + 180) % 360 - 180) * 111.2 * np.cos(np.radians(y)))
-            for name in set(who[a:b][d < NEAR_KM]):
+            for name in {island(str(n), x) for n in set(who[a:b][d < NEAR_KM])}:
                 seen[name] = max(seen.get(name, 0), w)
         day = v[(hours >= 24)] - np.interp(hours[hours >= 24] - 24, hours, v) if hours[-1] >= 24 else np.array([0])
         name = g["NAME"].iloc[-1]
@@ -79,7 +86,9 @@ def main() -> None:
             "min_mslp": None if g["MSLP"].isna().all() else float(g["MSLP"].min()),
             "formed": [round(float(g["latitude"][0]), 1), round(float(g["lon"][0]), 1)], "rapid": bool(day.max() >= 30),
             "areas": sorted(seen, key=lambda k: -seen[k]),
-            "track": [[round(float(a), 1), round(float(b), 1), int(c)] for a, b, c in zip(g["latitude"], g["lon"], v)],
+            # latitude, longitude, wind, hours since start. The hours matter: storms can lose tropical status and regain it
+            "track": [[round(float(a), 1), round(float(b), 1), int(c), int(h)]
+                      for a, b, c, h in zip(g["latitude"], g["lon"], v, hours)],
         })
     args.out.write_text(json.dumps({"source": "IBTrACS v04r01, NHC and JTWC winds", "near_km": NEAR_KM, "storms": storms},
                                    separators=(",", ":")))

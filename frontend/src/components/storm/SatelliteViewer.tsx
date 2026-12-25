@@ -34,7 +34,7 @@ export const SatelliteViewer: React.FC<SatelliteViewerProps> = ({ frames, isLoad
   const about = ABOUT[sensor];
 
   return (
-    <Panel title="What the model sees" subtitle="Four sensors over the last 18 hours, 900 km across, north up" icon={<Satellite className="w-4 h-4" />}>
+    <Panel className="h-full" title="What the model sees" subtitle="Four sensors over the last 18 hours, 900 km across, north up" icon={<Satellite className="w-4 h-4" />}>
       {error ? (
         <Problem message={error} className="h-80" />
       ) : isLoading ? (

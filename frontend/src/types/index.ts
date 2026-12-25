@@ -301,6 +301,8 @@ export interface LiveScan {
   is_live: boolean;
   bundled: boolean;
   previous_count: number;
+  /** Best-track cyclones at the time of a past scan. Null while the record does not reach that far. */
+  truth: (ActiveSystem & { found: boolean; off_km: number | null; estimate: number | null })[] | null;
   storms: LiveStorm[];
   alerts: RegionAlert[];
   bounds: [[number, number], [number, number]];
@@ -352,7 +354,8 @@ export interface HistoryStorm {
 }
 
 export interface HistoryTrack extends Omit<HistoryStorm, 'category' | 'color' | 'in_archive'> {
-  track: [number, number, number][];
+  /** latitude, longitude, wind in knots, hours since start */
+  track: [number, number, number, number][];
 }
 
 export interface DetectorMetrics {

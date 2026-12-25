@@ -4,3 +4,6 @@
 .git
 .env
 data/full
+data/live_cache
+models/*.keras
+models/embeddings.npy

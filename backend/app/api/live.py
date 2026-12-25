@@ -1,5 +1,9 @@
-from fastapi import APIRouter, HTTPException, Request
+from typing import Optional
+
+import pandas as pd
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
 
 from app.services.detection_service import MAX_BYTES, detection_service
 from app.services.live_service import live_service
@@ -14,9 +18,15 @@ def get_live():
 
 
 @router.post("/live/scan", status_code=202)
-def start_scan():
-    """Fetch the newest global mosaic and look for cyclones. Poll GET /live for progress."""
-    live_service.start()
+def start_scan(at: Optional[str] = Query(None, description="A past hour (UTC) since July 2021. Leave out for the newest.")):
+    """Fetch a global mosaic, the newest by default, and look for cyclones. Poll GET /live for progress."""
+    when = None
+    if at:
+        try:
+            when = pd.Timestamp(at).floor("h").tz_localize(None).to_pydatetime()
+        except (ValueError, TypeError):
+            raise HTTPException(422, f"'{at}' is not a valid time.") from None
+    live_service.start(when)
     return live_service.current()
 
 
@@ -36,6 +46,4 @@ async def detect(request: Request):
     data = await request.body()
     if not data:
         raise HTTPException(422, "Send an image as the request body.")
-    from starlette.concurrency import run_in_threadpool
-
     return await run_in_threadpool(detection_service.analyse_upload, data)

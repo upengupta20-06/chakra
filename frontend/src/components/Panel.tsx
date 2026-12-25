@@ -11,7 +11,7 @@ interface PanelProps {
 
 /** The one glass card used across the portal. Restyle cards here, not at the call sites. */
 export const Panel: React.FC<PanelProps> = ({ title, subtitle, icon, action, className = '', children }) => (
-  <section className={`glass p-4 sm:p-5 ${className}`}>
+  <section className={`glass min-w-0 p-4 sm:p-5 ${className}`}>
     {title && (
       <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-4">
         <div className="flex items-start gap-2.5 min-w-0">

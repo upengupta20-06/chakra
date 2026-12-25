@@ -135,7 +135,7 @@ def test_pattern_sees_an_eye():
     assert not pattern(storm, 100, 100, 80)["eye"]
     storm[r < 9] = 40
     p = pattern(storm, 100, 100, 80)
-    assert p["eye"] and p["symmetry_pct"] > 80
+    assert p["eye"] and p["eye_contrast"] > 0.5
 
 
 def test_live_counts_convert_to_temperature():

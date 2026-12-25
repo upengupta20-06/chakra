@@ -166,6 +166,18 @@ def test_history_and_regions():
     assert client.get("/api/regions", params={"at": "soon"}).status_code == 422
 
 
+def test_a_storm_with_a_gap_is_placed_by_time():
+    """Freddy (2023) lost and regained tropical status, so its fixes are not evenly spaced."""
+    r = client.get("/api/regions", params={"at": "2023-02-19T00:00:00"}).json()
+    freddy = next(s for s in r["active"] if s["label"] == "Freddy")
+    assert (freddy["lat"], freddy["lon"]) == pytest.approx((-16.6, 66.9), abs=0.6)
+
+
+def test_scans_of_impossible_times_are_refused():
+    assert client.post("/api/live/scan", params={"at": "1999-01-01"}).status_code == 422
+    assert client.post("/api/live/scan", params={"at": "someday"}).status_code == 422
+
+
 def test_cloud_layer_is_a_transparent_png(cid):
     r = client.get(f"/api/cyclones/{cid}/cloud.png")
     im = Image.open(io.BytesIO(r.content))

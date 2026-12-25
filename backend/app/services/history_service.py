@@ -5,7 +5,6 @@ import json
 from functools import lru_cache
 from typing import Any, Dict, List
 
-import numpy as np
 import pandas as pd
 from fastapi import HTTPException
 
@@ -87,9 +86,9 @@ class HistoryService:
         for s in self.storms:
             if s["start"] <= iso <= s["end"]:
                 hours = (when - pd.Timestamp(s["start"])).total_seconds() / 3600
-                span = (pd.Timestamp(s["end"]) - pd.Timestamp(s["start"])).total_seconds() / 3600
-                k = int(np.clip(round(hours / max(span, 1) * (len(s["track"]) - 1)), 0, len(s["track"]) - 1))
-                lat, lon, v = s["track"][k]
+                lat, lon, v, h = min(s["track"], key=lambda p: abs(p[3] - hours))
+                if abs(h - hours) > 6:  # between two tropical spells: not a cyclone at this time
+                    continue
                 out.append({"cyclone_id": s["id"], "label": s["name"] or s["id"], "basin": s["basin"], "lat": lat, "lon": lon,
                             "vmax": float(v), "in_archive": s["id"] in archive.storms})
         return sorted(out, key=lambda s: -s["vmax"])

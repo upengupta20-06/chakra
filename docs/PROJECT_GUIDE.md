@@ -1,36 +1,40 @@
-# Chakra project guide
+# CYCLONE AI project guide
 
 What the project is, what every screen does, how to run it, and how it works underneath. For a short overview see the [README](../README.md).
 
-- [1. What Chakra is](#1-what-chakra-is)
+- [1. What it is](#1-what-it-is)
 - [2. Run the portal](#2-run-the-portal)
 - [3. Tour of the portal](#3-tour-of-the-portal)
 - [4. A five-minute demonstration](#4-a-five-minute-demonstration)
-- [5. How it works](#5-how-it-works)
-- [6. Results](#6-results)
-- [7. API](#7-api)
-- [8. Project layout](#8-project-layout)
-- [9. Settings](#9-settings)
-- [10. Retrain the model](#10-retrain-the-model)
-- [11. Troubleshooting](#11-troubleshooting)
-- [12. Limits](#12-limits)
-- [13. Questions you may be asked](#13-questions-you-may-be-asked)
-- [14. Glossary](#14-glossary)
+- [5. What is real and what is replay](#5-what-is-real-and-what-is-replay)
+- [6. How it works](#6-how-it-works)
+- [7. Results](#7-results)
+- [8. API](#8-api)
+- [9. Project layout](#9-project-layout)
+- [10. Settings](#10-settings)
+- [11. Retrain the models](#11-retrain-the-models)
+- [12. Troubleshooting](#12-troubleshooting)
+- [13. Limits](#13-limits)
+- [14. Questions you may be asked](#14-questions-you-may-be-asked)
+- [15. Glossary](#15-glossary)
 
-## 1. What Chakra is
+## 1. What it is
 
-A tropical cyclone's wind speed decides who evacuates, but over most oceans nobody measures it directly. Forecasters judge it from the shape of the clouds. Chakra does the same with a neural network:
+A tropical cyclone's wind speed decides who evacuates, but over most oceans nobody measures it directly. Forecasters judge it from the shape of the clouds. CYCLONE AI does the same with neural networks. It answers five questions:
 
-1. It reads the last 18 hours of satellite images from four sensors.
-2. It estimates the storm's current wind, pressure and size, each wind estimate with a 90% interval.
-3. It forecasts the wind up to 24 hours ahead and the chance of **rapid intensification**, the sudden strengthening that catches coasts unprepared.
-4. It explains itself: which sensor and which part of the storm drove the answer, in knots.
+| Question | Where in the portal |
+| --- | --- |
+| Is there a cyclone anywhere right now? | Live Monitoring |
+| Does this picture show a cyclone? | Cyclone Detection |
+| What kind of storm is it, and how strong? | Cyclone Identification |
+| Where is it going, and will it strengthen? | Prediction & Tracking |
+| What have past storms done? | Historical Analysis |
 
-The portal replays real storms from 2022 to 2025. The model never saw those seasons in training, so each replay is a fair test. It is a replay of the archive, not a live feed.
+**CYCLONE AI** is the portal. **Chakra** is the family of models behind it, and the name of this repository.
 
 ## 2. Run the portal
 
-The trained model and a demo archive of 20 storms are in the repository. You do not need the training data or a GPU.
+The trained models and a demo archive of 20 storms are in the repository. You do not need the training data, a GPU or an account. Only live scanning and the first install use the internet.
 
 ### Windows, one click
 
@@ -38,14 +42,14 @@ Install [Python 3.10 or newer](https://www.python.org/downloads/) (tick *Add Pyt
 
 ### Any system, two terminals
 
-Terminal 1, the API:
+Terminal 1, the analysis server:
 
 ```bash
 pip install -r backend/requirements.txt
 python backend/run_backend.py
 ```
 
-Terminal 2, the web app:
+Terminal 2, the portal:
 
 ```bash
 cd frontend
@@ -57,23 +61,23 @@ npm run dev
 | --- | --- |
 | http://127.0.0.1:5173 | The portal |
 | http://127.0.0.1:8000/docs | Interactive API documentation |
-| http://127.0.0.1:8000/api/status | What is loaded: model, storms, imagery |
+| http://127.0.0.1:8000/api/status | What is loaded |
 
 ### Docker, one container
 
 ```bash
-docker build -t chakra .
+docker build -t cyclone-ai .
 ```
 
 ```bash
-docker run -p 8000:8000 chakra
+docker run -p 8000:8000 cyclone-ai
 ```
 
 Portal and API are then both on http://localhost:8000.
 
 ### Without the development server
 
-Build the web app once and the API serves it on port 8000:
+Build the portal once and the analysis server serves it on port 8000:
 
 ```bash
 cd frontend && npm run build && cd .. && python backend/run_backend.py
@@ -81,142 +85,181 @@ cd frontend && npm run build && cd .. && python backend/run_backend.py
 
 ## 3. Tour of the portal
 
-### Storms
+The light sidebar moves between sections. The header has a search box covering every storm since 2005, the Live Monitoring button, a clock, notifications and your local profile. The storm you are looking at follows you from page to page, and the address bar always points at the exact storm and moment, so any view can be shared as a link.
 
-![Storm map and list](storms.png)
+Everywhere in the portal, **white is observed, dashed turquoise is projected by a model, and dotted amber is what happened afterwards.**
 
-The starting page. A world map shows every storm in the archive, coloured by peak strength, with a searchable list beside it. Filter by basin or search by name, id or year. **Threshold crossings** lists the moments a storm first intensified rapidly, reached Category 3 or grew a very large gale field. Click one to jump to that moment.
+### Overview
 
-### Replay
+![Overview](overview.jpg)
 
-![Replay of Mocha at its peak](replay.png)
+- **Six headline cards:** active cyclones, detection confidence, maximum wind, pressure, monitored regions and active alerts, each with its change over the last day.
+- **The storm map:** real infrared cloud over the coastline, moving wind circulation, the track so far, the projected path with its cone, the gale radius and the hurricane-force core. Zoom, drag, and switch layers on and off.
+- **Storm replay or Global scan:** switch between a past storm and the latest live scan of the whole planet.
+- **Replay bar:** step or play through the storm's life. Everything on the page is recalculated for that moment, using only what was known by then.
+- **Regional alerts:** green, yellow, orange or red for each ocean basin.
+- **Charts:** wind with its forecast, pressure, cyclones per year, strength, month of formation and the detector's confidence.
 
-The main page, for one storm at one time.
+### Live Monitoring
 
-| Part | What it shows |
-| --- | --- |
-| **Replay bar** | Step, drag or play through the storm. Red bars mark rapid intensification. Everything on the page uses only data available at that time. |
-| **Headline numbers** | Wind from imagery with its 90% interval, next to the official best-track wind and the model's error. Pressure, gale radius, movement and trend. |
-| **What the model sees** | The four sensors over the last 18 hours. Colours have fixed physical scales, so frames and storms are comparable. |
-| **Track** | Path so far (solid), what came later (dashed) and the current gale radius. |
-| **Next 24 hours** | Forecast wind with its interval, the chance of rapid intensification, and dots for what actually happened. |
-| **Model against the best track** | The model run at every fix of the storm. Click the chart to jump there. |
-| **Structure measured from the image** | Eye, coldest ring, symmetry, and temperature and rain by distance from the centre. Plain image measurement, no neural network. |
-| **Lose a sensor** | Turn sensors off to simulate an outage. The estimate and its interval respond. |
-| **Past storms that looked like this** | The nearest of 35,434 earlier storm states by the network's own features, and what they did over the next day. |
-| **Why this estimate?** | Each sensor's effect in knots and a heat map of the influential region. |
+![Live Monitoring](live.jpg)
 
-The address bar always points at the storm and time on screen, so any moment can be shared as a link.
+Press **Scan the world now**. The portal downloads NOAA's newest global infrared mosaic, taken within about the last hour and a half, plus three earlier ones, and searches every ocean at once. It downloads about 30 MB and takes about ten seconds on a fast connection. Each system found gets a box, a confidence, an estimated wind with its range, its movement and a projected path. Systems below 50% confidence are shown dashed as *possible*, never as detections.
 
-### Table
+**On a quiet day**, pick one of the famous storms, or any hour since July 2021, and the same scanner runs on that moment. A table then compares what it found with the best track, which it never sees.
 
-All storms with sorting and filters by category and minimum wind, plus CSV download.
+A saved scan ships with the project so the page works offline. It is labelled **Saved scan** with its time. Only a scan less than three hours old is labelled **Live**.
 
-### Accuracy
+### Cyclone Detection
 
-![Accuracy page](accuracy.png)
+![Cyclone Detection](detection.jpg)
 
-Results on the held-out seasons: errors, intervals, comparison with simpler models, forecast skill by lead time, rapid-intensification reliability, every sensor combination, and errors by category and basin.
+Drop in a satellite picture, press **Analyze image**, and get an answer: cyclone or no cyclone, how sure, where (boxed on the image), and what the cloud pattern looks like: eye, symmetry, dense cloud. **Show response map** reveals what the network reacted to. Eight real scenes are there to try. They were chosen before looking at what the detector says about them, and one fools it: a North Atlantic winter storm comes back as a cyclone at 52%, marked *uncertain*.
 
-### How it works
+Greyscale infrared works best. Wind speed is not given here, because a picture does not say how warm the cloud is or how big the area is.
 
-A one-page summary of the method, data and limits.
+### Cyclone Identification
 
-### Weather now
+![Cyclone Identification](identification.jpg)
 
-A live ECMWF map embedded from Windy.com. It needs internet access and has nothing to do with the Chakra model.
+For any storm in the archive: its class on the intensity scale with the 90% interval, the four satellite sensors, pressure and size read from the imagery beside the official values, measured structure, and the most similar past storms. **Why this estimate?** shows how many knots each sensor contributed and which part of the storm mattered. **Lose a sensor** switches sensors off to see how the answer changes.
+
+### Historical Analysis
+
+![Historical Analysis](history.jpg)
+
+All 2,006 storms since 2005. Filter by years, region, strength, country affected or name, and every number, chart and map dot follows. Click a storm for its track, duration, place of formation and the countries it reached. The table can be sorted and downloaded as CSV.
+
+### Prediction & Tracking
+
+![Prediction and Tracking](tracking.jpg)
+
+Position, direction and speed, projected positions to 72 hours with their error radius, and how far off each one turned out to be. Wind and pressure charts, the 24-hour forecast, the chance of rapid intensification, every recorded position, and the model against the best track for the whole storm.
+
+### Reports
+
+A printable situation report for any storm and moment, saved as PDF from the print dialog, or as JSON and CSV. The other two tabs hold the full test results of every model and a plain explanation of the method.
+
+### Settings
+
+Display name, wind unit (knots, km/h, mph or m/s), clock, animations, hourly live scanning, narrow sidebar, and the state of each model.
 
 ## 4. A five-minute demonstration
 
-1. **Storms.** Filter to North Indian and open **Mocha (2023)**.
-2. Drag the replay bar to **11 May 2023, 12:00 UTC**. Mocha is a 55 kt tropical storm. Chakra gives it a 44% chance of rapid intensification, about five times the usual rate. A day later it was at 95 kt.
-3. Press **Play** and watch the eye form while the estimate follows the best track.
-4. Press **Peak**. From imagery alone Chakra reads 148.5 kt. The best track says 145 kt. The closest look-alike it finds is Amphan (2020).
-5. Open **Why this estimate?** Infrared, water vapour and microwave each add 24 to 36 kt, and hiding the inner core changes the answer by 47 kt.
-6. In **Lose a sensor**, switch off infrared. The estimate hardly moves, because the other sensors cover for it. Now leave only visible: it is dawn, the image is nearly black, and the interval widens from 27 to 67 kt. The model knows that it does not know.
-7. Finish on **Accuracy** and compare Chakra with the single-frame model and with persistence.
+1. **Overview** opens on Cyclone Mocha, 13 May 2023, in the Bay of Bengal. Press **Play** and watch it cross to Myanmar. The projected path is turquoise, what really happened is amber.
+2. **Live Monitoring.** Press **Scan the world now**. This is today's real satellite image, analysed in front of the audience in about ten seconds. If the oceans are quiet, press **Milton at its peak**.
+3. **Cyclone Detection.** Analyse the **Milton** sample: 98% sure. Then **Winter storm**: 52% and marked uncertain. It is not a tropical cyclone, so this is a false alarm, and a good moment to explain why confidence matters. About one cyclone-free scene in twenty fools the detector.
+4. **Cyclone Identification.** Press **Go to peak**. From imagery alone the model reads 149 kt. The best track says 145 kt. Open **Why this estimate?**
+5. **Lose a sensor.** Leave only Visible on. It is dawn, the image is nearly black, and the interval widens from 27 to 67 kt: the model knows that it does not know.
+6. **Historical Analysis.** Set *Country affected* to India.
+7. **Reports.** Print the situation report, then show **Model accuracy**.
 
-To show the limits, open **Otis (2023)** and press **24 h before RI**. Chakra gives a 21% chance, over twice the usual rate, but forecasts 58 kt with a top of 87 kt. Otis reached 100 kt a day later and 145 kt soon after. Operational forecasts missed it too.
+To show the limits, open **Otis (2023)** in Prediction & Tracking at 23 October, 18:00. The model gives a 21% chance of rapid intensification, over twice the usual rate, but forecasts 58 kt with a top of 87. Otis reached 100 kt a day later and 145 soon after. Operational forecasts missed it too.
 
-## 5. How it works
+## 5. What is real and what is replay
 
-### Data
+Nothing in the portal is made up. Every figure carries a label:
 
-| Source (all NOAA, all public) | Used for |
+| Label | Meaning |
 | --- | --- |
-| GridSat-B1 | Infrared, water vapour and visible images on one 0.07° grid |
-| CMORPH | Rain rate from passive microwave sensors |
-| IBTrACS | Best-track position, wind, pressure and gale radius: the labels |
+| **Live** | A scan of today's satellite image, less than three hours old |
+| **Saved scan** | The same, but older. Its time is always shown |
+| **Replay** | A real past storm, analysed with only the data available at that moment |
+| **Historical record** | The agencies' final best track |
 
-The full archive has 43,937 six-hourly fixes of 2,006 storms from 2005 to 2025. Each fix is a 128 × 128 pixel crop, about 900 km across, centred on the storm. Only the real six-hourly analyses are used, because the three-hourly points in between are interpolated. Southern storms are mirrored so that they spin the same way as northern ones.
+Alert colours come from fixed wind thresholds: yellow below 34 kt or for an uncertain live signal, orange from 34 kt, red from 64 kt. They are not official warnings.
 
-| Seasons | Used for | Fixes |
+## 6. How it works
+
+### Four models
+
+| Model | Input | Output |
 | --- | --- | --- |
-| 2005 to 2019 | Training | 31,123 |
-| 2020 | Choosing when to stop training | 2,071 |
-| 2021 | Calibrating the intervals | 2,240 |
-| 2022 to 2025 | Testing, used once | 8,503 |
+| **Detector** | Any infrared scene, any zoom | Where cyclones are, and how sure |
+| **Intensity** | Four frames over 18 hours, up to four sensors | Wind with interval, pressure, gale radius |
+| **Forecast** | The storm's 64-number signature and recent track | Wind to +24 h, chance of rapid intensification |
+| **Path** | Recent motion, position, season, basin, strength | Position to +72 h with error radius |
 
-### Model
+All are small enough to run on a laptop processor in milliseconds. They are stored as ONNX files, so the server needs neither TensorFlow nor a GPU.
 
-1. **Normalise.** Physical units go in. Missing pixels become an explicit "not seen" flag.
-2. **Encode each frame.** A small residual CNN turns one frame into 128 numbers. The inner core is pooled separately from the whole scene, because peak wind is set close to the centre.
-3. **Mix over time.** A two-layer transformer with four attention heads compares the four frames.
-4. **Storm signature.** 64 numbers that summarise the storm.
-5. **Outputs.** Low, middle and high wind estimates, central pressure and gale radius.
-6. **Forecast head.** Combines the signature with the storm's recent wind change, motion, latitude, season and basin. It predicts the wind change at +6, +12, +18 and +24 h and the chance of rapid intensification.
+### Data, all public and from NOAA
 
-The network has about 850,000 parameters. It was trained with random rotations, small position errors and random sensor outages, and extra weight on strong storms, which are rare but matter most. It is exported to ONNX, so the server needs neither TensorFlow nor a GPU.
+| Source | Used for |
+| --- | --- |
+| GridSat-B1 | Infrared, water vapour and visible images |
+| CMORPH | Rain rate from microwave sensors |
+| GMGSI | The hourly global mosaic for live scans |
+| IBTrACS | Best-track position, wind, pressure and size: the labels |
 
-### Intervals
+The intensity archive has 43,937 six-hourly fixes of 2,006 storms. The detector learned from 6,569 global images.
 
-The raw low and high outputs are corrected with **conformalised quantile regression**: on the 2021 season, measure how far the interval must be widened or narrowed to hold the truth 90% of the time, then apply that everywhere. Each of the 15 sensor combinations has its own correction.
+| Seasons | Used for |
+| --- | --- |
+| 2005 to 2019 | Training (31,123 fixes for intensity) |
+| 2020 | Choosing when to stop training |
+| 2021 | Calibrating confidence and intervals |
+| 2022 to 2025 | Testing |
 
-### Explanations
+### Ideas worth explaining
 
-- **Sensor effect.** The model is run with all 16 on and off combinations of the four sensors. Shapley values share out the difference exactly, so the effects add up to the estimate.
-- **Heat map.** One 125 km patch is hidden at a time and the change in estimated wind recorded.
+- **Split by season, not by image.** Images six hours apart are nearly identical. A random split would put one in training and its twin in the test.
+- **Missing data stays missing.** Gaps are passed to the network as gaps, and whole sensors are dropped at random in training.
+- **Calibrated intervals.** The network's low and high values are corrected on a separate season, so that the truth falls inside about 90% of the time. There is one correction for each of the 15 sensor combinations.
+- **Measured explanations.** Sensor effects are exact Shapley values from running the model with all 16 on and off combinations. The heat map hides one patch at a time.
+- **The live chain was tested as a whole.** The scanner was run on 260 past mosaics from the live feed, so its error includes finding the storm, centring on it and reading its wind from infrared alone.
+- **Wind animation.** Particles follow a standard wind profile (Holland, 1980) fitted to the storm's analysed peak wind and size. It illustrates structure. It is not a measurement at each point.
 
-## 6. Results
+## 7. Results
 
-| Measure | Chakra | Compared with |
+| Task | Result | For comparison |
 | --- | ---: | ---: |
-| Wind now, mean error | **6.18 kt** (5.93 to 6.43) | 9.21 kt from a single frame |
-| Wind now, RMSE | **8.26 kt** (7.94 to 8.6) | 12.01 kt from a single frame, 27.04 kt always guessing the average |
+| **Detection:** right answer, cyclone or not | **94.9%** of 3,966 scenes | 50% by guessing |
+| Category 3 to 5 storms found | **100%** | 91.4% of tropical storms |
+| **Live scan:** hurricane-force storms found | **86.0%** of storms on 260 past scans | 67.4% of all cyclones, 0.18 false per scan |
+| Live wind estimate, mean error | **8.5 kt**, infrared only | 6.18 kt with all sensors and a known centre |
+| **Identification:** wind, mean error | **6.18 kt** (5.93 to 6.43) | 9.21 kt from a single image |
+| Within one storm category | **99.3%** | 71.6% exact |
 | Truth inside the 90% interval | **91.5%** | 90% by design |
-| Within one category | **99.3%** | 71.6% exact |
-| Wind in 24 h, mean error | **11.6 kt** | 15.1 kt assuming no change, 11.77 kt without imagery |
-| Rapid intensification, AUC | **0.836** | 0.823 without imagery, 0.5 is chance |
+| **Forecast:** wind in 24 h, mean error | **11.6 kt** | 15.1 kt assuming no change |
+| **Path:** position in 24 h, mean error | **165 km** | 191 km assuming steady motion |
 
 What stands out:
 
-- **Looking back 18 hours is worth more than anything else.** Four frames cut the RMSE by about a third compared with one.
-- **The intervals are honest.** They were set on 2021 and held 91.5% of the time in 2022 to 2025.
+- **Strong storms are hard to miss.** In single scenes the detector found every Category 3 to 5 storm in the test. Across whole-globe scans it finds most hurricane-force storms, with a false alarm about once in five scans. Weak and young storms are missed much more often.
+- **Looking back 18 hours is worth more than anything else** for wind. Four frames cut the RMSE by about a third compared with one.
+- **The intervals are honest.** They were set on 2021 and hold close to 90% of the time in 2022 to 2025, live scans included.
 - **Infrared and microwave carry the estimate.** Adding water vapour and visible changes the RMSE by less than 0.1 kt.
-- **Imagery helps the forecast only a little.** The track alone gives most of the forecast skill. Images take the 24-hour error from 11.8 to 11.6 kt.
-- **The rapid-intensification chance means what it says.** When Chakra said about 14%, it happened 16% of the time. Above 45% it is somewhat overconfident.
+- **Imagery helps the wind forecast only a little.** The recent track gives most of the skill. Images take the 24-hour error from 11.8 to 11.6 kt.
+- **The rapid-intensification chance means what it says.** When it said about 14%, it happened 16% of the time. Above 45% it is somewhat overconfident.
 
-Full tables are on the Accuracy page and in [`models/metrics.json`](../models/metrics.json). The [model card](MODEL_CARD.md) covers where the model does worse.
+Everything is on the **Reports, Model accuracy** page and in the [`models`](../models) folder, written by the evaluation scripts. The [model card](MODEL_CARD.md) lists where the models do worse.
 
-## 7. API
+## 8. API
 
 Every endpoint is under `/api`. Times are UTC. Where `at` is accepted, the latest fix at or before it is used, and leaving it out means the storm's peak.
 
 | Method and path | Returns |
 | --- | --- |
-| `GET /health` | Whether the service is up |
-| `GET /status` | Loaded model, number of storms, date range |
-| `GET /cyclones?basin=&search=` | Storm list |
-| `GET /cyclones/{id}?at=` | Storm state at a time, plus its full track |
-| `GET /cyclones/{id}/satellite?at=` | The four frames as PNG images |
-| `GET /cyclones/{id}/timeline` | Model against best track at every fix |
-| `GET /cyclones/{id}/structure?at=` | Measured eye, ring, symmetry and rain |
+| `GET /live` | The last global scan and the state of a running one |
+| `POST /live/scan` | Starts a scan |
+| `POST /detect` | Cyclone or not, for the image sent as the request body |
+| `GET /cyclones`, `GET /cyclones/{id}?at=` | Storms with imagery, and one storm at a time |
+| `GET /cyclones/{id}/satellite`, `/cloud.png`, `/structure`, `/detection`, `/timeline` | Frames, map layer, measured structure, detector result, model at every fix |
 | `POST /predict/intensity` | Wind now, with interval. `active_channels` simulates an outage |
 | `POST /predict/forecast` | +6 to +24 h and rapid-intensification chance |
-| `POST /explain` | Sensor effects and heat map |
-| `POST /similar` | Look-alike storms and their outcomes |
-| `GET /performance` | Test results |
-| `GET /alerts` | Threshold crossings in the archive |
+| `POST /predict/path` | +12 to +72 h positions |
+| `POST /explain`, `POST /similar` | Sensor effects and heat map, look-alike storms |
+| `GET /history`, `GET /history/{id}` | Every storm since 2005, and one with its track |
+| `GET /regions?at=` | Alert level of every basin at a past moment |
+| `GET /performance`, `GET /status`, `GET /health` | Test results, what is loaded, service health |
+
+Analyse a picture from the command line:
+
+```bash
+curl --data-binary @frontend/public/samples/milton.jpg http://127.0.0.1:8000/api/detect
+```
+
+Estimate a storm's wind with only two sensors:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/predict/intensity \
@@ -224,49 +267,35 @@ curl -X POST http://127.0.0.1:8000/api/predict/intensity \
   -d '{"cyclone_id": "IO012023", "at": "2023-05-14T00:00:00", "active_channels": ["IR1", "PMW"]}'
 ```
 
-```json
-{
-  "ai_vmax": 148.1,
-  "estimated_range": [132.8, 160.6],
-  "coverage": 0.9,
-  "intensity_class": "Category 5",
-  "ai_mslp": 911.0,
-  "ai_r34": 148.0,
-  "channels_used": {"IR1": true, "WV": false, "VIS": false, "PMW": true},
-  "reference_vmax": 145.0,
-  "error_delta": 3.1
-}
-```
-
-## 8. Project layout
+## 9. Project layout
 
 ```
-chakra/
-  backend/
-    app/api/          HTTP endpoints
-    app/services/     archive access, inference, forecast, explanations, look-alikes, structure
-    app/utils/        meteorology formulas, image colouring
-    tests/            unit and API tests
-  frontend/src/
-    pages/            one file per screen
-    components/       panels used by the screens
-    maps/             Leaflet map with an offline basemap
-    lib/              formatting, chart colours, data loading
-  ml/chakra_ml/
-    tracks.py         labels from IBTrACS
-    satellite.py      image crops from the NOAA archives
-    build_dataset.py  builds the training archive
-    model.py          both networks
-    train.py          training and calibration
-    evaluate.py       held-out test, writes models/metrics.json
-    serving.py        inference code shared by evaluation and the API
-  models/             trained graphs, calibration, metrics, look-alike library
-  data/demo/          imagery and tracks for the bundled storms
+backend/
+  app/api/            HTTP endpoints
+  app/services/       archive, inference, detection, live scans, paths, history, explanations
+  tests/              unit and API tests
+frontend/src/
+  pages/              one file per section
+  components/layout/  sidebar and header
+  components/map/     storm map, wind animation, offline basemap
+  components/charts/  shared charts
+  components/storm/   storm panels, replay bar, alerts
+  lib/                settings, formatting, colours, data loading
+ml/chakra_ml/
+  build_dataset.py, scenes.py       build the training data
+  model.py, train.py, evaluate.py   intensity and forecast
+  detector.py, detect.py            detector: training and use
+  live.py, live_eval.py             live scanner and its test
+  path.py, history.py               path model, historical records
+models/               trained models, calibration and test results
+data/demo/            imagery and tracks of the bundled storms
+data/history.json     every storm since 2005
+data/live/            the saved scan
 ```
 
-## 9. Settings
+## 10. Settings
 
-Optional. Copy `.env.example` to `.env` and change what you need.
+Preferences are in the portal itself. Server options are optional: copy `.env.example` to `.env` and change what you need.
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
@@ -274,14 +303,14 @@ Optional. Copy `.env.example` to `.env` and change what you need.
 | `MODEL_PATH` | `models` | Model folder, or a legacy `.keras` file |
 | `ARCHIVE_UNITS` | empty | Set to `physical` if your own archive holds K, K, reflectance and mm/h but does not say so |
 | `NOAA_DATA_PATH` | empty | Optional ADT-HURSAT CSV, shown beside the measured structure |
-| `BACKEND_HOST`, `BACKEND_PORT` | `127.0.0.1`, `8000` | Where the API listens |
+| `BACKEND_HOST`, `BACKEND_PORT` | `127.0.0.1`, `8000` | Where the server listens |
 | `CORS_ORIGINS` | the two local dev addresses | Sites allowed to call the API from a browser |
 
-**Using the earlier model.** The first version of this project used a ConvLSTM checkpoint on a TCIR export. To serve it, set `DATA_ROOT` to that data folder and `MODEL_PATH` to `best_cyclone_model.keras` inside it, then run `pip install -r backend/requirements-keras.txt`. Estimates, explanations and outage tests work. Intervals, forecasts and look-alikes need the new model.
+**Using the earlier model.** The first version of this project used a ConvLSTM checkpoint on a TCIR export. To serve it, set `DATA_ROOT` to that data folder and `MODEL_PATH` to `best_cyclone_model.keras` inside it, then run `pip install -r backend/requirements-keras.txt`. Wind estimates and explanations work. Intervals, wind forecasts and live scans need the new models.
 
-## 10. Retrain the model
+## 11. Retrain the models
 
-On a 4-core machine without a GPU, building the dataset took about an hour on a fast connection, training two hours and evaluation 35 minutes.
+On a 4-core machine without a GPU the whole sequence took about five hours. It streams about 1.3 TB, so do not run it on a metered connection.
 
 ```bash
 pip install -r ml/requirements.txt
@@ -293,21 +322,27 @@ python -m chakra_ml.build_dataset --out ../data/full --first 2005 --last 2025
 python -m chakra_ml.train --data ../data/full --out ../models
 python -m chakra_ml.evaluate --data ../data/full --models ../models
 python -m chakra_ml.package --data ../data/full --models ../models --demo ../data/demo
+python -m chakra_ml.path --data ../data/full --out ../models
+python -m chakra_ml.scenes --out ../data/full --tracks ../data/full/ibtracs.csv
+python -m chakra_ml.detector --data ../data/full --out ../models
+python -m chakra_ml.live_eval --tracks ../data/full/ibtracs.csv --models ../models
 ```
 
-The dataset step streams about 1.2 TB and keeps 1.4 GB, so do not run it on a metered connection. It can be stopped and restarted: finished seasons are kept. `package` refreshes the look-alike library and the demo storms.
+Downloads can be stopped and restarted.
 
-## 11. Troubleshooting
+## 12. Troubleshooting
 
 | What you see | What to do |
 | --- | --- |
-| "Cannot reach the Chakra API" | Start the backend, then reload. Check http://127.0.0.1:8000/api/health |
+| "Cannot reach the analysis server" | Start the backend, then reload. Check http://127.0.0.1:8000/api/health |
 | `No module named 'fastapi'` or similar | Run `pip install -r backend/requirements.txt` with the same Python that starts the server |
-| Port 8000 already in use | Set `BACKEND_PORT` in `.env`, and the same port in the `proxy` section of `frontend/vite.config.ts` |
-| "No model found" | The `models` folder is missing or `MODEL_PATH` is wrong |
-| "does not say what units its images are in" | You pointed `DATA_ROOT` at your own archive. See `ARCHIVE_UNITS` in [Settings](#9-settings) |
+| Port 8000 already in use | Set `BACKEND_PORT` in `.env`, and the same port in `frontend/vite.config.ts` |
+| "The scan did not finish" | Check the internet connection. A firewall must allow `noaa-gmgsi-pds.s3.amazonaws.com` |
+| "Saved scan" instead of "Live" | Press **Scan the world now** |
+| An upload gives a wrong answer | Use greyscale infrared, with the storm filling at least a tenth of the picture's width |
 | Visible image says "Night" | Correct: there is no sunlight at that time |
 | Water vapour missing in 2025 | Correct: NOAA's archive has gaps there. The model is built to cope |
+| The map animation is heavy on an old laptop | Turn off **Animations** in Settings |
 
 Run the tests with:
 
@@ -316,30 +351,34 @@ pip install -r backend/requirements-dev.txt
 cd backend && pytest && pytest ../ml/tests -c pytest.ini
 ```
 
-## 12. Limits
+## 13. Limits
 
-- **It does not detect cyclones.** It needs to be told where the storm is. Every image is centred on a known position.
-- **It forecasts strength, not track.**
-- **It is not live.** The portal replays an archive.
-- **Best-track wind is an estimate too**, usually good to 5 to 10 kt where no aircraft flew. Some of the measured error belongs to the label.
-- **The forecast is blind to the ocean and the wider atmosphere.** Ocean heat, wind shear and approaching land are not inputs.
 - **It is a research project.** For decisions, follow your national meteorological service.
+- **The projected path is a baseline.** It extends recent motion using what storms usually do there. It cannot see steering winds, so weather agencies do better.
+- **The forecast is blind to the ocean and the wider atmosphere.** Ocean heat, wind shear and approaching land are not inputs.
+- **Weak storms are harder.** The detector finds strong cyclones far more reliably than young or sheared ones.
+- **Best-track wind is an estimate too**, usually good to 5 to 10 kt where no aircraft flew. Some of the measured error belongs to the label.
+- **"Affected" means close, not damaged.** A country is listed when the storm's centre passed within 110 km at tropical-storm strength.
 
-## 13. Questions you may be asked
+## 14. Questions you may be asked
+
+**Is it really live?** Yes, on Live Monitoring. NOAA publishes the global mosaic about 35 minutes after each hour. The storm replays are archived, and say so.
+
+**How is detection different from identification?** Detection asks *is there a cyclone, and where?* and works on one picture. Identification asks *how strong is it?* and needs calibrated temperatures over 18 hours.
 
 **Why four sensors?** Infrared shows how cold and organised the cloud tops are, but thin high cloud can hide the eyewall. Microwave sees the rain underneath. Water vapour shows dry air that weakens storms. Visible shows fine texture by day.
 
-**Why a transformer over only four frames?** The change matters as much as the picture. A strengthening storm and a weakening one can look alike at one instant. On the test seasons one frame gives an RMSE of 12.0 kt and four give 8.3 kt. Counting only storms old enough to have all four frames, it is 12.4 against 8.7 kt, so the gain is not just from knowing that a storm is new.
+**Why a transformer over only four frames?** A strengthening storm and a weakening one can look alike at one instant. On the test seasons one frame gives an RMSE of 12.0 kt and four give 8.3 kt. Counting only storms old enough to have all four frames, it is 12.4 against 8.7 kt, so the gain is not just from knowing that a storm is new.
 
-**Why not split the images at random?** Two images six hours apart are nearly the same. A random split puts one in training and its twin in the test, and the score then measures memory. Chakra tests on whole seasons it has never seen.
-
-**What is persistence, and why compare with it?** The forecast that nothing will change. It is hard to beat over a few hours, so a forecast is only useful if it does better.
+**Why not split the images at random?** The score would then measure memory. These models are tested on whole seasons they have never seen.
 
 **What does the 90% interval promise?** That over many storms like those it was calibrated on, the true wind falls inside about 90% of the time. On the test seasons it was 91.5%.
 
+**What is persistence, and why compare with it?** The forecast that nothing will change, or that the storm keeps moving as it is. It is hard to beat over a few hours, so a forecast is only useful if it does better.
+
 **Is the explanation proof of cause?** No. It shows what this network reacts to.
 
-## 14. Glossary
+## 15. Glossary
 
 | Term | Meaning |
 | --- | --- |
@@ -349,7 +388,7 @@ cd backend && pytest && pytest ../ml/tests -c pytest.ini
 | **hPa** | Pressure unit. Lower central pressure means a stronger storm |
 | **Rapid intensification** | Wind up by 30 kt or more in 24 hours |
 | **Gale radius (R34)** | How far from the centre winds of 34 kt reach |
+| **Cone** | The area that holds the storm's centre two times in three |
 | **MAE, RMSE** | Average error size. RMSE punishes large misses more |
 | **AUC** | How well a forecast ranks events above non-events. 0.5 is chance, 1 is perfect |
-| **Brier skill** | Improvement of a probability forecast over always quoting the usual rate |
-| **ATLN, EPAC, WPAC, NIO, SIO, SPAC** | Atlantic, Eastern Pacific, Western Pacific, North Indian, South Indian, South Pacific |
+| **Infrared mosaic** | One picture of the whole planet stitched from several satellites |

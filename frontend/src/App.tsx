@@ -92,12 +92,12 @@ export default function App() {
     const t = window.setInterval(refresh, running ? 900 : 60_000);
     return () => window.clearInterval(t);
   }, [running, refresh]);
-  const scan = useCallback(() => {
-    startScan().then(setLive).catch((e: Error) => setLiveError(e.message));
+  const scan = useCallback((at?: string) => {
+    startScan(at).then(setLive).catch((e: Error) => setLiveError(e.message));
   }, []);
   const lastAuto = useRef(0);
   useEffect(() => {
-    const stale = !live?.scan || live.scan.age_minutes > 95;
+    const stale = !live?.scan || live.scan.age_minutes > 95; // a past scan the user chose counts as stale too
     if (settings.autoScan && live?.available && !running && stale && Date.now() - lastAuto.current > 30 * 60_000) {
       lastAuto.current = Date.now();
       scan();

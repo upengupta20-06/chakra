@@ -15,8 +15,11 @@ COPY backend/app backend/app
 COPY backend/run_backend.py backend/
 COPY models models
 COPY data/demo data/demo
+COPY data/live data/live
+COPY data/history.json data/history.json
 COPY --from=web /web/dist frontend/dist
-RUN useradd --create-home chakra
+# The server writes only here: the latest live scan
+RUN useradd --create-home chakra && install -d -o chakra data/live_cache
 USER chakra
 ENV BACKEND_HOST=0.0.0.0 BACKEND_PORT=8000
 EXPOSE 8000

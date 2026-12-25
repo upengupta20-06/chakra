@@ -1,0 +1,22 @@
+{
+ "slope": 4.118397945011648,
+ "intercept": -1.6872267193620076,
+ "wind_margin_kt": -0.4,
+ "metrics": {
+  "seasons": [
+   2022,
+   2025
+  ],
+  "scans": 260,
+  "cyclones": 267,
+  "detected_pct": 67.4,
+  "detected_strong_pct": 86.0,
+  "false_per_scan": 0.18,
+  "precision_pct": 78.9,
+  "median_position_error_km": 37,
+  "wind_mae": 8.5,
+  "wind_rmse": 11.6,
+  "wind_bias": 1.8,
+  "wind_coverage_pct": 89.4
+ }
+}

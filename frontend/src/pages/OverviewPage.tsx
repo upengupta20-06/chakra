@@ -111,7 +111,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ detail, storms, hist
                     </button>
                   ))}
                 </div>
-                {replay ? <StormPicker storms={storms} value={id} onChange={onStorm} className="!bg-raised/85 backdrop-blur" /> : scan && <Source kind={scan.is_live ? 'live' : 'snapshot'} text={`${scan.is_live ? 'Live' : 'Saved'} scan, ${fmtDayHour(scan.time)} UTC`} />}
+                {replay ? <StormPicker storms={storms} value={id} onChange={onStorm} className="!bg-raised/85 backdrop-blur" /> : scan && <span className="rounded bg-raised/95"><Source kind={scan.is_live ? 'live' : 'snapshot'} text={`${scan.is_live ? 'Live' : 'Saved'} scan, ${fmtFull(scan.time)}`} /></span>}
               </div>
               <div className="hidden sm:flex gap-1.5 pointer-events-auto">
                 <LayerButton on={layers.cloud} onClick={() => toggle('cloud')}><CloudLightning className="w-3.5 h-3.5" />Satellite</LayerButton>

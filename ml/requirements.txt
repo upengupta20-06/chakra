@@ -5,3 +5,7 @@ h5py>=3.10
 numpy>=1.26
 pandas>=2.1
 scikit-learn>=1.4
+pillow>=10.0
+fsspec>=2024.2
+aiohttp>=3.9
+shapely>=2.0

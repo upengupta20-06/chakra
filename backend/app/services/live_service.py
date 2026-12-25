@@ -14,13 +14,14 @@ from PIL import Image
 
 from app.config import ROOT, settings
 from app.services.detection_service import detection_service
-from app.services.history_service import BASINS, basin_of, region_alerts
+from app.services.history_service import BASINS, basin_of, history_service, region_alerts
 from app.services.model_service import model_service
 from app.services.path_service import path_service
 from app.utils.image_processing import tint
 from app.utils.meteorological import classify_intensity
 from chakra_ml import live
 
+FIRST = datetime(2021, 7, 14)  # the public mosaic archive starts a day and a half earlier
 BUNDLED = ROOT / "data" / "live"
 CACHE = ROOT / "data" / "live_cache"
 
@@ -54,22 +55,27 @@ class LiveService:
             scan["bundled"] = d == BUNDLED
         return {"available": self.available, "state": dict(self.state), "scan": scan}
 
-    def start(self) -> None:
+    def start(self, when: datetime | None = None) -> None:
+        if when is not None and not FIRST <= when <= datetime.now(timezone.utc).replace(tzinfo=None):
+            raise HTTPException(422, f"Choose a time between {FIRST:%d %B %Y} and now.")
         if not self.available:
             raise HTTPException(503, "Live scanning needs the detector, the intensity model and models/live.json.")
         with self.lock:
             if self.state["status"] == "running":
                 return
             self.state = {"status": "running", "step": "Starting", "progress": 0.0, "error": None}
-        threading.Thread(target=self._run, daemon=True).start()
+        threading.Thread(target=self._run, args=(when,), daemon=True).start()
 
-    def _run(self) -> None:
+    def _run(self, when: datetime | None) -> None:
         def progress(step: str, share: float) -> None:
             self.state = {"status": "running", "step": step, "progress": share, "error": None}
 
         try:
-            self.save(*self.scan(progress), CACHE)
+            self.save(*self.scan(progress, when), CACHE)
             self.state = {"status": "idle", "step": "", "progress": 1.0, "error": None}
+        except FileNotFoundError:
+            self.state = {"status": "error", "step": "", "progress": 0.0,
+                          "error": "NOAA has no complete set of images for that time. Try a few hours earlier or later."}
         except Exception as e:  # noqa: BLE001  (network, format or disk: report it and keep the previous scan)
             print(f"[live] scan failed: {e!r}")
             self.state = {"status": "error", "step": "", "progress": 0.0,
@@ -102,9 +108,28 @@ class LiveService:
         seen = [{**s, "label": label(s),
                  "level": None if s["confidence"] >= 0.5 and s["vmax"] >= 34 else "YELLOW"}
                 for s in res["storms"] if s["confidence"] >= 0.2]
+        # Where a cyclone is certain, weaker signals nearby should not inflate the count
+        certain = {s["basin"] for s in seen if s["confidence"] >= 0.5}
+        seen = [s for s in seen if s["confidence"] >= 0.5 or s["basin"] not in certain]
+        res["truth"] = self.truth(res["storms"], t)
         res["alerts"] = region_alerts(seen, res["time"], "live scan")
         res["source"] = "NOAA GMGSI global infrared mosaic"
         return res, mosaic
+
+    @staticmethod
+    def truth(storms: list, t: pd.Timestamp) -> list | None:
+        """Cyclones on the best track at the time of a past scan, and whether the scan found them. None if not yet known."""
+        if not history_service.storms or t.isoformat() > max(s["end"] for s in history_service.storms):
+            return None
+        out = []
+        for a in history_service.active(t):
+            if a["vmax"] < 34:
+                continue
+            near = [s for s in storms if s["confidence"] >= 0.5 and live.distance_km(s, a) < 300]
+            best = min(near, key=lambda s: live.distance_km(s, a), default=None)
+            out.append({**a, "found": best is not None, "off_km": best and round(live.distance_km(best, a)),
+                        "estimate": best and best["vmax"]})
+        return out
 
     def save(self, res: Dict[str, Any], mosaic: live.Mosaic, folder: Path) -> None:
         folder.mkdir(parents=True, exist_ok=True)

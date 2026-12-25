@@ -1,0 +1,119 @@
+{
+ "calibration": {
+  "slope": 3.069513948350397,
+  "intercept": 2.3926494141719927
+ },
+ "metrics": {
+  "test_seasons": [
+   2022,
+   2025
+  ],
+  "scenes": 3966,
+  "with_cyclone": 2047,
+  "auc": 0.9863,
+  "average_precision": 0.9886,
+  "accuracy_pct": 94.9,
+  "detection_rate_pct": 94.4,
+  "false_alarm_pct": 4.6,
+  "median_position_error_km": 50,
+  "by_strength": [
+   {
+    "group": "Tropical storm",
+    "scenes": 1281,
+    "detected_pct": 91.4
+   },
+   {
+    "group": "Category 1 to 2",
+    "scenes": 476,
+    "detected_pct": 99.2
+   },
+   {
+    "group": "Category 3 to 5",
+    "scenes": 290,
+    "detected_pct": 100.0
+   }
+  ],
+  "by_zoom": [
+   {
+    "group": "Close-up, under 1,650 km",
+    "scenes": 1316,
+    "accuracy_pct": 95.2,
+    "median_position_error_km": 38
+   },
+   {
+    "group": "Regional, to 3,100 km",
+    "scenes": 1367,
+    "accuracy_pct": 96.5,
+    "median_position_error_km": 50
+   },
+   {
+    "group": "Basin, to 5,500 km",
+    "scenes": 1283,
+    "accuracy_pct": 92.9,
+    "median_position_error_km": 66
+   }
+  ],
+  "confidence_histogram": [
+   {
+    "from": 0.0,
+    "to": 0.1,
+    "cyclone": 42,
+    "none": 1599
+   },
+   {
+    "from": 0.1,
+    "to": 0.2,
+    "cyclone": 30,
+    "none": 108
+   },
+   {
+    "from": 0.2,
+    "to": 0.3,
+    "cyclone": 21,
+    "none": 55
+   },
+   {
+    "from": 0.3,
+    "to": 0.4,
+    "cyclone": 15,
+    "none": 36
+   },
+   {
+    "from": 0.4,
+    "to": 0.5,
+    "cyclone": 6,
+    "none": 33
+   },
+   {
+    "from": 0.5,
+    "to": 0.6,
+    "cyclone": 23,
+    "none": 22
+   },
+   {
+    "from": 0.6,
+    "to": 0.7,
+    "cyclone": 30,
+    "none": 17
+   },
+   {
+    "from": 0.7,
+    "to": 0.8,
+    "cyclone": 51,
+    "none": 17
+   },
+   {
+    "from": 0.8,
+    "to": 0.9,
+    "cyclone": 76,
+    "none": 13
+   },
+   {
+    "from": 0.9,
+    "to": 1.0,
+    "cyclone": 1753,
+    "none": 19
+   }
+  ]
+ }
+}
