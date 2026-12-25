@@ -91,7 +91,7 @@ Research, teaching and demonstration. It is not validated for operational warnin
 
 ### Known weaknesses
 
-- **The very strongest storms are underestimated**, by 7 kt on average in Category 5. Depressions are overestimated by 3.5 kt.
+- **The very strongest storms are underestimated**, by 7 kt on average in Category 5. Depressions are overestimated by 3.5 kt. At the peaks of the 20 bundled storms, the hardest moment to read, estimates average 9 kt low and the 90% interval holds the truth for 15 of the 20.
 - **Imagery adds little to the forecast** beyond what the track already says: 11.6 against 11.8 kt at 24 h. The value of the images is in the current estimate.
 - **Rapid intensification is still often missed.** The day before Otis exploded, the chance given was 21%: twice the usual rate, but not a warning.
 - **Sudden weakening lags.** Across the demo storms, estimates ran about 15 kt too high after a storm lost 20 kt or more in six hours (26 fixes), and were unbiased otherwise. The 18-hour window remembers the stronger storm, mostly around landfall.

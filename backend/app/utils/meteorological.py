@@ -6,19 +6,20 @@ KT_PER_KMH = 1 / 1.852
 
 # (lower bound in kt, full name, short name, colour, severity)
 SCALE = [
-    (0, "Tropical Depression", "TD", "#39A9E8", "Low"),
-    (34, "Tropical Storm", "TS", "#20D6C5", "Moderate"),
-    (64, "Category 1", "CAT 1", "#F5DE6B", "High"),
-    (83, "Category 2", "CAT 2", "#FFB547", "Very High"),
-    (96, "Category 3", "CAT 3", "#FF8A4C", "Severe (Major)"),
-    (113, "Category 4", "CAT 4", "#FF625F", "Extreme (Major)"),
-    (137, "Category 5", "CAT 5", "#F0408C", "Catastrophic"),
+    (0, "Tropical Depression", "TD", "#6FA8DC", "Low"),
+    (34, "Tropical Storm", "TS", "#63C7B8", "Moderate"),
+    (64, "Category 1", "CAT 1", "#F3DD8B", "High"),
+    (83, "Category 2", "CAT 2", "#F2B65A", "Very High"),
+    (96, "Category 3", "CAT 3", "#F08C4A", "Severe (Major)"),
+    (113, "Category 4", "CAT 4", "#F0604D", "Extreme (Major)"),
+    (137, "Category 5", "CAT 5", "#D9487F", "Catastrophic"),
 ]
 
 
 def classify_intensity(vmax: float) -> Dict[str, Any]:
-    """Saffir-Simpson class from 1-minute sustained wind in knots."""
-    class_id = max(i for i, s in enumerate(SCALE) if vmax >= s[0] or i == 0)
+    """Saffir-Simpson class from 1-minute sustained wind, in whole knots as it is shown."""
+    knots = math.floor(vmax + 0.5)
+    class_id = max(i for i, s in enumerate(SCALE) if knots >= s[0] or i == 0)
     low, name, short, color, severity = SCALE[class_id]
     return {"class_id": class_id, "name": name, "short_name": short, "color": color, "severity": severity}
 

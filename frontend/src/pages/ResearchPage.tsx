@@ -32,7 +32,7 @@ export const ResearchPage: React.FC = () => (
       <ol className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {STEPS.map(([title, body], i) => (
           <li key={title} className="bg-well border border-line rounded p-3">
-            <div className="text-sm font-semibold text-ink"><span className="text-cyan mr-1.5">{i + 1}</span>{title}</div>
+            <div className="text-sm font-semibold text-ink"><span className="text-gold mr-1.5">{i + 1}</span>{title}</div>
             <p className="text-sm text-soft mt-1 leading-relaxed">{body}</p>
           </li>
         ))}

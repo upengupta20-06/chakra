@@ -1,7 +1,7 @@
 import React from 'react';
 import { RegionAlert } from '../../types';
 import { LEVELS } from '../../lib/chart';
-import { fmtDayHour } from '../../lib/format';
+import { fmtDayHour, zoneLabel } from '../../lib/format';
 import { useSettings } from '../../lib/settings';
 
 const NAMES = { GREEN: 'Green', YELLOW: 'Yellow', ORANGE: 'Orange', RED: 'Red' };
@@ -49,7 +49,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({ alerts, onOpen, canOpen,
                     {a.systems > 1 ? ` (${a.systems} systems)` : ''}
                   </p>
                 )}
-                {!compact && <p className="tabular-nums">{fmtDayHour(a.time)} UTC. {a.recommended}.</p>}
+                {!compact && <p className="tabular-nums">{fmtDayHour(a.time)} {zoneLabel()}. {a.recommended}.</p>}
               </div>
             )}
           </>

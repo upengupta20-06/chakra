@@ -180,7 +180,7 @@ def scan(det: Detector, net: Runtime, cal: dict, when: datetime | None = None,
     mosaics, sweeps = [], []
     for k in range(4):
         t = when - timedelta(hours=6 * k)
-        progress(f"Scanning {t:%d %b %H:%M} UTC", 0.1 + 0.2 * k)
+        progress(f"Scanning image {k + 1} of 4" + (f", {6 * k} hours earlier" if k else ", the newest"), 0.1 + 0.2 * k)
         mosaics.append(Mosaic(t))
         # The present and the previous scan cover the globe. Older ones only follow what the present one found.
         near = None if k < 2 else [d for d in sweeps[0] if chance(d["score"]) >= 0.1]

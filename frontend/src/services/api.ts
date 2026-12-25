@@ -59,3 +59,4 @@ export const fetchLive = () => request<LiveStatus>('/live');
 export const startScan = (at?: string) =>
   request<LiveStatus>(`/live/scan${at ? `?at=${encodeURIComponent(at)}` : ''}`, { method: 'POST' });
 export const mosaicUrl = (time: string) => `${BASE}/live/mosaic.jpg?t=${encodeURIComponent(time)}`;
+export const thumbUrl = (id: string) => `${BASE}/cyclones/${encodeURIComponent(id)}/thumb.jpg`;

@@ -51,7 +51,7 @@ export const SimilarityPanel: React.FC<SimilarityPanelProps> = ({ cycloneId, at,
                   <tr key={m.cyclone_id} className="border-t border-line">
                     <td className="py-2">
                       {m.in_archive ? (
-                        <button className="font-semibold text-cyan hover:underline" onClick={() => onSelectCyclone(m.cyclone_id)}>
+                        <button className="font-semibold text-gold hover:underline" onClick={() => onSelectCyclone(m.cyclone_id)}>
                           {stormTitle(m)}
                         </button>
                       ) : (

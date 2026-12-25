@@ -1,18 +1,23 @@
 import React from 'react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { C, SCALE, axis, gradeOf, tooltipStyle } from '../../lib/chart';
-import { fmtDay, fmtFull, utc } from '../../lib/format';
+import { fmtDay, fmtFull, offsetMinutes, utc } from '../../lib/format';
 import { useSettings } from '../../lib/settings';
 import { CycloneDetail, DetectorMetrics, ForecastResult, HistoryStorm } from '../../types';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAY = 86_400_000;
 
-const dayTicks = (from: number, to: number, most = 7) => {
+export const dayTicks = (from: number, to: number, most = 7) => {
   const all: number[] = [];
-  for (let t = Math.ceil(from / DAY) * DAY; t <= to; t += DAY) all.push(t);
+  // Ticks fall on midnight in the displayed zone
+  const shift = offsetMinutes(from) * 60_000;
+  for (let t = Math.ceil((from + shift) / DAY) * DAY - shift; t <= to; t += DAY) all.push(t);
   return all.filter((_, i) => i % Math.ceil(all.length / most) === 0);
 };
+
+/** White points on the gold line, until there are too many to tell apart. */
+const dots = (n: number) => (n > 46 ? false : { r: 2.6, fill: '#fff', stroke: C.observed, strokeWidth: 1 });
 
 /** Observed wind to now, then the forecast with its 90% interval and, faintly, what really happened. */
 export const WindChart: React.FC<{ storm: CycloneDetail; forecast?: ForecastResult | null; height?: number; onSeek?: (t: string) => void }> = ({
@@ -37,8 +42,8 @@ export const WindChart: React.FC<{ storm: CycloneDetail; forecast?: ForecastResu
         <ComposedChart data={rows} margin={{ top: 8, right: 6, bottom: 0, left: -14 }} onClick={(e) => { const t = e?.activePayload?.[0]?.payload.time; if (t) onSeek?.(t); }} className={onSeek ? 'cursor-pointer' : ''}>
           <defs>
             <linearGradient id="wind" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor={C.alt} stopOpacity={0.4} />
-              <stop offset="1" stopColor={C.alt} stopOpacity={0} />
+              <stop offset="0" stopColor={C.observed} stopOpacity={0.55} />
+              <stop offset="1" stopColor={C.observed} stopOpacity={0.02} />
             </linearGradient>
           </defs>
           <CartesianGrid stroke={C.grid} vertical={false} />
@@ -46,10 +51,10 @@ export const WindChart: React.FC<{ storm: CycloneDetail; forecast?: ForecastResu
           <YAxis width={52} {...axis} domain={[0, 'auto']} />
           <Tooltip {...tooltipStyle} cursor={{ stroke: C.cursor }} labelFormatter={(t) => fmtFull(new Date(t as number).toISOString())}
             formatter={(v: number | number[], n: string) => [Array.isArray(v) ? `${v[0]} to ${v[1]} ${settings.wind}` : `${v} ${settings.wind}`, n]} />
-          <Area dataKey="range" name="90% interval" fill={C.model} fillOpacity={0.16} stroke="none" isAnimationActive={false} activeDot={false} />
-          <Area dataKey="seen" name="Observed" stroke={C.observed} strokeWidth={2.2} fill="url(#wind)" isAnimationActive={false} />
-          <Line dataKey="later" name="What happened" stroke={C.baseline} strokeOpacity={0.8} strokeWidth={1.6} strokeDasharray="1 5" strokeLinecap="round" dot={false} isAnimationActive={false} />
-          <Line dataKey="forecast" name="Forecast" stroke={C.model} strokeWidth={2.2} strokeDasharray="6 5" dot={false} isAnimationActive={false} connectNulls />
+          <Area type="monotone" dataKey="range" name="90% interval" fill={C.model} fillOpacity={0.1} stroke="none" isAnimationActive={false} activeDot={false} />
+          <Area type="monotone" dataKey="seen" name="Observed" stroke={C.observed} strokeWidth={2} fill="url(#wind)" isAnimationActive={false} dot={dots(rows.length)} />
+          <Line type="monotone" dataKey="later" name="What happened" stroke={C.later} strokeOpacity={0.9} strokeWidth={1.8} strokeDasharray="1 5" strokeLinecap="round" dot={false} isAnimationActive={false} />
+          <Line type="monotone" dataKey="forecast" name="Forecast" stroke={C.model} strokeWidth={2.2} strokeDasharray="6 5" dot={false} isAnimationActive={false} connectNulls />
           <ReferenceLine x={now} stroke={C.cursor} strokeDasharray="3 3" />
         </ComposedChart>
       </ResponsiveContainer>
@@ -71,8 +76,8 @@ export const PressureChart: React.FC<{ storm: CycloneDetail; height?: number; on
           <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} ticks={dayTicks(rows[0].t, rows[rows.length - 1].t)} tickFormatter={fmtDay} {...axis} />
           <YAxis width={52} {...axis} domain={[(m: number) => Math.floor((m - 5) / 10) * 10, (m: number) => Math.ceil((m + 2) / 10) * 10]} />
           <Tooltip {...tooltipStyle} cursor={{ stroke: C.cursor }} labelFormatter={(t) => fmtFull(new Date(t as number).toISOString())} formatter={(v: number, n: string) => [`${Math.round(v)} hPa`, n]} />
-          <Line dataKey="later" name="What happened" stroke={C.baseline} strokeOpacity={0.8} strokeWidth={1.6} strokeDasharray="1 5" strokeLinecap="round" dot={false} isAnimationActive={false} />
-          <Line dataKey="seen" name="Observed" stroke={C.observed} strokeWidth={2.2} dot={false} isAnimationActive={false} />
+          <Line type="monotone" dataKey="later" name="What happened" stroke={C.later} strokeOpacity={0.9} strokeWidth={1.8} strokeDasharray="1 5" strokeLinecap="round" dot={false} isAnimationActive={false} />
+          <Line type="monotone" dataKey="seen" name="Observed" stroke={C.observed} strokeWidth={2} dot={dots(rows.length)} isAnimationActive={false} />
           <ReferenceLine x={now} stroke={C.cursor} strokeDasharray="3 3" />
         </ComposedChart>
       </ResponsiveContainer>
@@ -90,7 +95,7 @@ export const IntensityBars: React.FC<{ storms: HistoryStorm[] }> = ({ storms }) 
         <li key={c.short} className="grid grid-cols-[6.8rem_1fr_2.6rem] items-center gap-2 text-sm">
           <span className="text-soft">{c.label}</span>
           <span className="h-3 rounded-sm bg-well overflow-hidden"><span className="block h-full rounded-r-sm transition-[width] duration-700" style={{ width: `${(c.n / max) * 100}%`, background: `linear-gradient(90deg, ${c.color}66, ${c.color})` }} /></span>
-          <span className="font-num text-right font-semibold tabular-nums">{c.n}</span>
+          <span className="font-num text-right tabular-nums">{c.n}</span>
         </li>
       ))}
     </ul>
@@ -109,7 +114,7 @@ export const MonthlyBars: React.FC<{ storms: HistoryStorm[]; height?: number }> 
           <YAxis width={50} {...axis} allowDecimals={false} />
           <Tooltip {...tooltipStyle} cursor={{ fill: 'rgba(255,255,255,0.05)' }} formatter={(v: number) => [`${v} storms formed`, '']} separator="" />
           <Bar dataKey="n" radius={[3, 3, 0, 0]} isAnimationActive={false}>
-            {rows.map((r) => <Cell key={r.m} fill={r.n === top ? C.model : 'rgba(57,169,232,0.6)'} />)}
+            {rows.map((r) => <Cell key={r.m} fill={r.n === top ? C.brand : 'rgba(233,181,103,0.38)'} />)}
           </Bar>
         </BarChart>
       </ResponsiveContainer>
@@ -128,15 +133,15 @@ export const YearlyArea: React.FC<{ storms: HistoryStorm[]; from: number; to: nu
       <ResponsiveContainer>
         <AreaChart data={rows} margin={{ top: 6, right: 6, bottom: 0, left: -18 }}>
           <defs>
-            <linearGradient id="yr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={C.alt} stopOpacity={0.45} /><stop offset="1" stopColor={C.alt} stopOpacity={0.02} /></linearGradient>
-            <linearGradient id="yr2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={C.baseline} stopOpacity={0.5} /><stop offset="1" stopColor={C.baseline} stopOpacity={0.03} /></linearGradient>
+            <linearGradient id="yr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={C.brand} stopOpacity={0.5} /><stop offset="1" stopColor={C.brand} stopOpacity={0.02} /></linearGradient>
+            <linearGradient id="yr2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={C.alt} stopOpacity={0.4} /><stop offset="1" stopColor={C.alt} stopOpacity={0.03} /></linearGradient>
           </defs>
           <CartesianGrid stroke={C.grid} vertical={false} />
           <XAxis dataKey="y" {...axis} minTickGap={24} />
           <YAxis width={50} {...axis} allowDecimals={false} />
           <Tooltip {...tooltipStyle} cursor={{ stroke: C.cursor }} />
-          <Area type="monotone" dataKey="all" name="Named strength or more" stroke={C.alt} strokeWidth={2.2} fill="url(#yr)" isAnimationActive={false} />
-          <Area type="monotone" dataKey="major" name="Category 3 or more" stroke={C.baseline} strokeWidth={2.2} fill="url(#yr2)" isAnimationActive={false} />
+          <Area type="monotone" dataKey="all" name="Named strength or more" stroke={C.brand} strokeWidth={2.2} fill="url(#yr)" isAnimationActive={false} />
+          <Area type="monotone" dataKey="major" name="Category 3 or more" stroke={C.alt} strokeWidth={2.2} fill="url(#yr2)" isAnimationActive={false} />
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -154,8 +159,8 @@ export const ConfidenceChart: React.FC<{ metrics: DetectorMetrics; height?: numb
           <XAxis dataKey="x" {...axis} interval={0} tickFormatter={(x: string, i: number) => (i % 2 ? '' : x.split('–')[0])} />
           <YAxis width={50} {...axis} />
           <Tooltip {...tooltipStyle} cursor={{ fill: 'rgba(255,255,255,0.05)' }} formatter={(v: number, n: string) => [`${v} scenes`, n]} labelFormatter={(l) => `Confidence ${l}`} />
-          <Bar dataKey="cyclone" name="Cyclone present" fill={C.model} radius={[3, 3, 0, 0]} isAnimationActive={false} />
-          <Bar dataKey="none" name="No cyclone" fill="#5f7a88" radius={[3, 3, 0, 0]} isAnimationActive={false} />
+          <Bar dataKey="cyclone" name="Cyclone present" fill={C.brand} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+          <Bar dataKey="none" name="No cyclone" fill="#4d6176" radius={[3, 3, 0, 0]} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
     </div>

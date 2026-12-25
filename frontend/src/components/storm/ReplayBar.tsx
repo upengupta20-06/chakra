@@ -53,7 +53,7 @@ export const ReplayBar: React.FC<ReplayBarProps> = ({ storm, onSeek, busy, class
     <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${className}`}>
       <div className="flex items-center">
         <button className={btn} onClick={() => seek(index - 1, 0)} disabled={index === 0} aria-label="Previous fix"><SkipBack className="w-4 h-4" /></button>
-        <button className="grid place-items-center w-9 h-9 rounded-full bg-cyan text-[#06201f] hover:brightness-110 mx-0.5" onClick={toggle} aria-label={playing ? 'Pause replay' : 'Play replay'}>
+        <button className="grid place-items-center w-9 h-9 rounded-full bg-gold text-[#1d1305] hover:brightness-110 mx-0.5" onClick={toggle} aria-label={playing ? 'Pause replay' : 'Play replay'}>
           {playing ? <Pause className="w-4 h-4" fill="currentColor" /> : <Play className="w-4 h-4 translate-x-px" fill="currentColor" />}
         </button>
         <button className={btn} onClick={() => seek(index + 1, 0)} disabled={index === history.length - 1} aria-label="Next fix"><SkipForward className="w-4 h-4" /></button>
@@ -73,7 +73,7 @@ export const ReplayBar: React.FC<ReplayBarProps> = ({ storm, onSeek, busy, class
         <div className="font-semibold">{fmtFull(history[index].time)}</div>
         <div className="text-mute flex justify-between gap-3">
           <span>Fix {index + 1} of {history.length}</span>
-          <button className="text-cyan hover:underline" onClick={() => seek(peak, 0)}>Go to peak</button>
+          <button className="text-gold hover:underline" onClick={() => seek(peak, 0)}>Go to peak</button>
         </div>
       </div>
     </div>

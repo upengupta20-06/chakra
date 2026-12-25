@@ -7,7 +7,7 @@ from app.services.archive import archive
 from app.services.detection_service import detection_service
 from app.services.model_service import model_service
 from app.services.noaa_service import noaa_service
-from app.utils.image_processing import cloud_png
+from app.utils.image_processing import cloud_png, thumbnail
 
 router = APIRouter(prefix="/cyclones", tags=["Cyclones"])
 AT = Query(None, description="ISO time (UTC). The latest fix at or before it is used. Default: peak intensity.")
@@ -75,3 +75,13 @@ def get_detection(cyclone_id: str, at: Optional[str] = AT):
     if frame is None:
         raise HTTPException(404, "No imagery at this time.")
     return {"cyclone_id": cyclone_id, "time": g["time"][n].isoformat(), **detection_service.analyse(-frame[..., 0])}
+
+
+@router.get("/{cyclone_id}/thumb.jpg")
+def get_thumbnail(cyclone_id: str):
+    """A small portrait of the storm at its peak."""
+    n = archive.row_at(cyclone_id, None)
+    frame = archive.frame(int(archive.storm(cyclone_id)["image_index"][n]))
+    if frame is None:
+        raise HTTPException(404, "No imagery for this storm.")
+    return Response(thumbnail(frame[..., 0]), media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})

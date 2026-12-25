@@ -20,7 +20,7 @@ const HeatOverlay: React.FC<{ heat: number[][] }> = ({ heat }) => {
     cv.height = h;
     const ctx = cv.getContext('2d')!;
     const img = ctx.createImageData(w, h);
-    heat.flat().forEach((v, i) => img.data.set([32 + 223 * Math.min(1, v * 1.4), 214 - 60 * v, 197 - 130 * v, 210 * Math.min(1, v * 1.6)], i * 4));
+    heat.flat().forEach((v, i) => img.data.set([233 + 10 * v, 181 - 90 * v, 103 - 40 * v, 210 * Math.min(1, v * 1.6)], i * 4));
     ctx.putImageData(img, 0, 0);
   }, [heat]);
   return <canvas ref={ref} className="absolute inset-0 w-full h-full" style={{ imageRendering: 'auto', filter: 'blur(6px)' }} aria-hidden />;
@@ -75,7 +75,7 @@ export const DetectionPage: React.FC<{ performance: Performance | null }> = ({ p
   const best = result?.detections[0];
   // Close to the line is not the same as sure, whichever side it falls
   const close = !!result && Math.abs(result.cyclone_probability - 0.5) < 0.2;
-  const tone = result?.cyclone ? (close ? C.baseline : C.danger) : close ? '#F5DE6B' : '#4CCB8E';
+  const tone = result?.cyclone ? (close ? C.brand : C.danger) : close ? '#F3DD8B' : '#6FCF97';
 
   return (
     <div className="space-y-4 lg:space-y-5">
@@ -87,13 +87,13 @@ export const DetectionPage: React.FC<{ performance: Performance | null }> = ({ p
             onDragOver={(e) => { e.preventDefault(); setOver(true); }}
             onDragLeave={() => setOver(false)}
             onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) load(f, f.name); }}
-            className={`relative rounded-lg border-2 border-dashed transition-colors min-h-[340px] grid place-items-center overflow-hidden ${over ? 'border-cyan bg-cyan/10' : image ? 'border-transparent bg-[#0a131a]' : 'border-line bg-well'}`}
+            className={`relative rounded-lg border-2 border-dashed transition-colors min-h-[340px] grid place-items-center overflow-hidden ${over ? 'border-gold bg-gold/10' : image ? 'border-transparent bg-[#0a131a]' : 'border-line bg-well'}`}
           >
             {image ? (
               <div className="relative inline-block max-w-full">
                 <img src={image.url} alt={image.name} className="block max-h-[520px] max-w-full" onError={() => setError('This browser cannot preview that file, but it can still be analysed.')} />
                 {result && heat && <HeatOverlay heat={result.heat} />}
-                {busy && <div className="absolute inset-0 overflow-hidden"><div className="h-1/3 animate-sweep" style={{ background: 'linear-gradient(180deg, transparent, rgba(32,214,197,.22) 90%, #20D6C5)' }} /></div>}
+                {busy && <div className="absolute inset-0 overflow-hidden"><div className="h-1/3 animate-sweep" style={{ background: 'linear-gradient(180deg, transparent, rgba(233,181,103,.22) 90%, #E9B567)' }} /></div>}
                 {result && (
                   <svg className="absolute inset-0 w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
                     {result.detections.map((d, i) => (
@@ -102,14 +102,14 @@ export const DetectionPage: React.FC<{ performance: Performance | null }> = ({ p
                   </svg>
                 )}
                 {result?.detections.map((d, i) => (
-                  <span key={i} className="absolute rounded bg-red px-1.5 text-sm font-semibold text-[#2a0a0a] tabular-nums" style={{ left: `${Math.max(0, d.x - d.half_w) * 100}%`, top: `${Math.max(0, d.y - d.half_h) * 100}%` }}>
+                  <span key={i} className="absolute rounded bg-red px-1.5 text-sm font-semibold text-[#260905] tabular-nums" style={{ left: `${Math.max(0, d.x - d.half_w) * 100}%`, top: `${Math.max(0, d.y - d.half_h) * 100}%` }}>
                     {result.detections.length > 1 ? `${i + 1}: ` : ''}{Math.round(d.confidence * 100)}%
                   </span>
                 ))}
               </div>
             ) : (
               <button className="flex flex-col items-center text-center p-8 w-full h-full justify-center" onClick={() => input.current?.click()}>
-                <ImageUp className="w-11 h-11 text-cyan mb-4" strokeWidth={1.4} />
+                <ImageUp className="w-11 h-11 text-gold mb-4" strokeWidth={1.4} />
                 <span className="text-lg font-medium">Drop a satellite image here</span>
                 <span className="text-mute mt-1">or click to choose one. PNG, JPEG, WebP, GIF or TIFF, up to 15 MB.</span>
               </button>
@@ -131,7 +131,7 @@ export const DetectionPage: React.FC<{ performance: Performance | null }> = ({ p
                 {samples.map((s) => (
                   <li key={s.file}>
                     <button className="group block w-full text-left" title={s.note} onClick={async () => load(await (await fetch(`/samples/${s.file}`)).blob(), `${s.title}, ${s.note}`)}>
-                      <img src={`/samples/${s.file}`} alt={s.title} loading="lazy" className="w-full aspect-square object-cover rounded-md border border-line group-hover:border-cyan transition-colors" />
+                      <img src={`/samples/${s.file}`} alt={s.title} loading="lazy" className="w-full aspect-square object-cover rounded-md border border-line group-hover:border-gold transition-colors" />
                       <span className="block text-sm text-mute mt-1 truncate group-hover:text-ink">{s.title}</span>
                     </button>
                   </li>
@@ -147,7 +147,7 @@ export const DetectionPage: React.FC<{ performance: Performance | null }> = ({ p
               <ol className="space-y-3.5 py-4" role="status">
                 {STEPS.map((s, i) => (
                   <li key={s} className={`flex items-center gap-3 transition-colors ${i <= step ? 'text-ink' : 'text-mute'}`}>
-                    {i < step ? <CheckCircle2 className="w-5 h-5 text-cyan" /> : i === step ? <Loader2 className="w-5 h-5 text-cyan animate-spin" /> : <span className="w-5 h-5 rounded-full border border-line" />}{s}
+                    {i < step ? <CheckCircle2 className="w-5 h-5 text-gold" /> : i === step ? <Loader2 className="w-5 h-5 text-gold animate-spin" /> : <span className="w-5 h-5 rounded-full border border-line" />}{s}
                   </li>
                 ))}
               </ol>
@@ -155,10 +155,10 @@ export const DetectionPage: React.FC<{ performance: Performance | null }> = ({ p
               <div className="animate-rise">
                 <div className="flex items-center gap-5">
                   <Ring value={result.confidence} color={tone} label={`${Math.round(result.confidence * 100)} percent sure`}>
-                    <span className="font-num text-4xl font-semibold leading-none tabular-nums">{Math.round(result.confidence * 100)}%</span><span className="text-sm text-mute">sure</span>
+                    <span className="font-num text-4xl leading-none tabular-nums">{Math.round(result.confidence * 100)}%</span><span className="text-sm text-mute">sure</span>
                   </Ring>
                   <div>
-                    <div className="font-num text-2xl font-semibold flex items-center gap-2" style={{ color: tone }}>
+                    <div className="font-num text-2xl flex items-center gap-2" style={{ color: tone }}>
                       {result.cyclone ? 'Cyclone' : <><CircleSlash2 className="w-5 h-5" />No cyclone</>}{close && <span className="text-base font-medium">, uncertain</span>}
                     </div>
                     <p className="text-sm text-soft mt-1">
@@ -185,7 +185,7 @@ export const DetectionPage: React.FC<{ performance: Performance | null }> = ({ p
           </Panel>
 
           {metrics && (
-            <Panel title="How reliable is it?" subtitle={`${metrics.scenes.toLocaleString('en')} unseen scenes from ${metrics.test_seasons.join(' to ')}`} action={<div className="flex gap-3"><Key color={C.model} label="Cyclone" kind="band" /><Key color="#5f7a88" label="None" kind="band" /></div>}>
+            <Panel title="How reliable is it?" subtitle={`${metrics.scenes.toLocaleString('en')} unseen scenes from ${metrics.test_seasons.join(' to ')}`} action={<div className="flex gap-3"><Key color={C.brand} label="Cyclone" kind="band" /><Key color="#4d6176" label="None" kind="band" /></div>}>
               <div className="grid grid-cols-3 gap-2.5 mb-3">
                 <Stat label="Right answer" value={`${metrics.accuracy_pct}%`} />
                 <Stat label="Cyclones found" value={`${metrics.detection_rate_pct}%`} />

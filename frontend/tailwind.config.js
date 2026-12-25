@@ -4,29 +4,30 @@ export default {
   theme: {
     extend: {
       colors: {
-        night: '#101B25',
-        raised: '#172630',
-        card: '#1D303B',
-        side: '#F0F5F5',
-        ink: '#F2F6F8',
-        mute: '#91A4AE',
-        soft: '#C4D1D8',
-        cyan: '#20D6C5',
-        sky: '#39A9E8',
-        amber: '#FFB547',
-        orange: '#FF8A4C',
-        red: '#FF625F',
-        green: '#4CCB8E',
-        well: 'rgba(9, 17, 24, 0.42)',
-        line: 'rgba(160, 190, 204, 0.14)'
+        night: '#000911',
+        raised: '#0a1826',
+        card: '#061421',
+        ink: '#F6F1E7',
+        soft: '#CBD2DA',
+        mute: '#93A0AF',
+        gold: '#E9B567',
+        glow: '#F6DDA8',
+        sky: '#8DB8E8',
+        amber: '#F2B65A',
+        orange: '#F08C4A',
+        red: '#F0604D',
+        green: '#6FCF97',
+        well: 'rgba(1, 9, 18, 0.45)',
+        line: 'rgba(203, 214, 226, 0.11)'
       },
       fontFamily: {
-        sans: ['Barlow', 'system-ui', 'sans-serif'],
-        num: ['"Barlow Semi Condensed"', 'Barlow', 'system-ui', 'sans-serif']
+        sans: ['"Figtree Variable"', 'system-ui', 'sans-serif'],
+        serif: ['"Source Serif 4 Variable"', 'Georgia', 'serif'],
+        num: ['"Source Serif 4 Variable"', 'Georgia', 'serif']
       },
       boxShadow: {
-        glass: '0 18px 40px -22px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.05)',
-        glow: '0 0 0 1px rgba(32, 214, 197, 0.35), 0 0 24px -4px rgba(32, 214, 197, 0.45)'
+        glass: '0 24px 50px -28px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.04)',
+        glow: '0 0 0 1px rgba(233, 181, 103, 0.75), 0 0 26px -6px rgba(233, 181, 103, 0.55)'
       },
       keyframes: {
         rise: { from: { opacity: '0', transform: 'translateY(8px)' }, to: { opacity: '1', transform: 'none' } },
@@ -35,7 +36,7 @@ export default {
         spinSlow: { to: { transform: 'rotate(-360deg)' } }
       },
       animation: {
-        rise: 'rise .35s cubic-bezier(.2,.7,.3,1) both',
+        rise: 'rise .4s cubic-bezier(.2,.7,.3,1) both',
         ping2: 'ping2 1.8s ease-out infinite',
         sweep: 'sweep 1.6s ease-in-out infinite',
         storm: 'spinSlow 14s linear infinite'

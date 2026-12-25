@@ -85,20 +85,28 @@ cd frontend && npm run build && cd .. && python backend/run_backend.py
 
 ## 3. Tour of the portal
 
-The light sidebar moves between sections. The header has a search box covering every storm since 2005, the Live Monitoring button, a clock, notifications and your local profile. The storm you are looking at follows you from page to page, and the address bar always points at the exact storm and moment, so any view can be shared as a link.
+The sidebar moves between sections. The header has a search box covering every storm since 2005, the Live Monitoring button, a clock, notifications and your local profile. The storm you are looking at follows you from page to page, and the address bar always points at the exact storm and moment, so any view can be shared as a link.
 
-Everywhere in the portal, **white is observed, dashed turquoise is projected by a model, and dotted amber is what happened afterwards.**
+Everywhere in the portal, **gold is observed, dashed white is projected by a model, and dotted blue is what happened afterwards.**
+
+**All times are Indian Standard Time (IST, UTC+5:30).** Settings can switch the whole portal to UTC or to your device's time. Agencies fix storm positions every six hours in UTC, so in IST they fall at 5:30 and 11:30, morning and evening. Links and the API stay in UTC, so a shared link means the same moment everywhere.
 
 ### Overview
 
 ![Overview](overview.jpg)
 
-- **Six headline cards:** active cyclones, detection confidence, maximum wind, pressure, monitored regions and active alerts, each with its change over the last day.
+- **The storm in view:** the wind the model reads from imagery alone, the ends of its 90% interval as *High* and *Low*, and the agencies' best track beside it. Click the storm's name to change storm.
+- **The row of cards:** the storm's whole life, one card per recorded position, with best-track winds. Click any card to jump to that moment.
+- **Wind Trend:** wind with its 24-hour forecast, or pressure.
+- **Storm Details:** active cyclones, detection confidence, maximum wind, pressure, monitored regions and active alerts, with the change over the last day where there is one.
+- **Notable Storms:** six famous ones, each pictured in infrared at its peak.
 - **The storm map:** real infrared cloud over the coastline, moving wind circulation, the track so far, the projected path with its cone, the gale radius and the hurricane-force core. Zoom, drag, and switch layers on and off.
 - **Storm replay or Global scan:** switch between a past storm and the latest live scan of the whole planet.
 - **Replay bar:** step or play through the storm's life. Everything on the page is recalculated for that moment, using only what was known by then.
 - **Regional alerts:** green, yellow, orange or red for each ocean basin.
-- **Charts:** wind with its forecast, pressure, cyclones per year, strength, month of formation and the detector's confidence.
+- **Charts:** cyclones per year, strength, month of formation and the detector's confidence.
+
+The two photographs are real: Hurricane Melissa at sunrise on 28 October 2025, and Hurricane Milton at sunset on 7 October 2024, made from NOAA GOES satellite data and colour-graded to suit the portal.
 
 ### Live Monitoring
 
@@ -142,11 +150,11 @@ A printable situation report for any storm and moment, saved as PDF from the pri
 
 ### Settings
 
-Display name, wind unit (knots, km/h, mph or m/s), clock, animations, hourly live scanning, narrow sidebar, and the state of each model.
+Display name, wind unit (knots, km/h, mph or m/s), time zone (IST, UTC or this device), animations, hourly live scanning, narrow sidebar, and the state of each model.
 
 ## 4. A five-minute demonstration
 
-1. **Overview** opens on Cyclone Mocha, 13 May 2023, in the Bay of Bengal. Press **Play** and watch it cross to Myanmar. The projected path is turquoise, what really happened is amber.
+1. **Overview** opens on Cyclone Mocha, 13 May 2023, in the Bay of Bengal. Press **Play** and watch it cross to Myanmar. The projected path is dashed white, what really happened is dotted blue.
 2. **Live Monitoring.** Press **Scan the world now**. This is today's real satellite image, analysed in front of the audience in about ten seconds. If the oceans are quiet, press **Milton at its peak**.
 3. **Cyclone Detection.** Analyse the **Milton** sample: 98% sure. Then **Winter storm**: 52% and marked uncertain. It is not a tropical cyclone, so this is a false alarm, and a good moment to explain why confidence matters. About one cyclone-free scene in twenty fools the detector.
 4. **Cyclone Identification.** Press **Go to peak**. From imagery alone the model reads 149 kt. The best track says 145 kt. Open **Why this estimate?**
@@ -154,7 +162,7 @@ Display name, wind unit (knots, km/h, mph or m/s), clock, animations, hourly liv
 6. **Historical Analysis.** Set *Country affected* to India.
 7. **Reports.** Print the situation report, then show **Model accuracy**.
 
-To show the limits, open **Otis (2023)** in Prediction & Tracking at 23 October, 18:00. The model gives a 21% chance of rapid intensification, over twice the usual rate, but forecasts 58 kt with a top of 87. Otis reached 100 kt a day later and 145 soon after. Operational forecasts missed it too.
+To show the limits, open **Otis (2023)** in Prediction & Tracking at 23 October, 11:30 PM IST. The model gives a 21% chance of rapid intensification, over twice the usual rate, but forecasts 58 kt with a top of 87. Otis reached 100 kt a day later and 145 soon after. Operational forecasts missed it too.
 
 ## 5. What is real and what is replay
 
@@ -236,7 +244,7 @@ Everything is on the **Reports, Model accuracy** page and in the [`models`](../m
 
 ## 8. API
 
-Every endpoint is under `/api`. Times are UTC. Where `at` is accepted, the latest fix at or before it is used, and leaving it out means the storm's peak.
+Every endpoint is under `/api`. Times are UTC; the portal converts them for display. Where `at` is accepted, the latest fix at or before it is used, and leaving it out means the storm's peak.
 
 | Method and path | Returns |
 | --- | --- |
@@ -358,6 +366,7 @@ cd backend && pytest && pytest ../ml/tests -c pytest.ini
 - **The forecast is blind to the ocean and the wider atmosphere.** Ocean heat, wind shear and approaching land are not inputs.
 - **Weak storms are harder.** The detector finds strong cyclones far more reliably than young or sheared ones.
 - **Best-track wind is an estimate too**, usually good to 5 to 10 kt where no aircraft flew. Some of the measured error belongs to the label.
+- **Peaks are read low.** At the peaks of the 20 bundled storms the estimate averages 9 kt under the best track, and the 90% interval holds the truth for 15 of them. Biparjoy is the worst: 64 kt against 105. Over all moments of all test storms the mean error is 6.18 kt.
 - **"Affected" means close, not damaged.** A country is listed when the storm's centre passed within 110 km at tropical-storm strength.
 
 ## 14. Questions you may be asked

@@ -64,8 +64,8 @@ def cloud_png(kelvin: np.ndarray, lat: float) -> bytes:
     f = (rows - lo)[:, None]
     t = big[lo] * (1 - f) + big[np.minimum(lo + 1, size - 1)] * f
 
-    stops = [(188, "#fff4e6"), (198, "#ff625f"), (208, "#ff9d4d"), (218, "#ffd166"), (230, "#eaf7fb"), (245, "#b9dbe6"),
-             (275, "#6f9aad")]
+    stops = [(188, "#fff4e6"), (198, "#e8604a"), (208, "#ee9a50"), (218, "#f3cd86"), (230, "#f4efe6"), (245, "#b7c9d8"),
+             (275, "#6d8aa3")]
     x = [s[0] for s in stops]
     lut = np.array([_rgb(s[1]) for s in stops], np.float32)
     rgb = np.stack([np.interp(t, x, lut[:, c]) for c in range(3)], -1)
@@ -80,7 +80,21 @@ def cloud_png(kelvin: np.ndarray, lat: float) -> bytes:
 
 def tint(counts: np.ndarray) -> np.ndarray:
     """Global mosaic counts (cold bright) in the portal's colours: navy sea, pale cloud, warm-coloured deep tops."""
-    stops = [(0, "#0b151d"), (90, "#101f2b"), (130, "#1d3a4b"), (165, "#5d8fa5"), (195, "#d3e8ef"), (208, "#ffffff"),
-             (216, "#ffd166"), (226, "#ff9d4d"), (238, "#ff625f"), (255, "#fff4e6")]
+    stops = [(0, "#000911"), (90, "#04101c"), (130, "#10253a"), (165, "#4b6982"), (195, "#cbd8e2"), (208, "#fffaf0"),
+             (216, "#f8dfa8"), (226, "#eeb25c"), (238, "#e0604a"), (255, "#fff4e6")]
     lut = np.stack([np.interp(np.arange(256), [s[0] for s in stops], [_rgb(s[1])[c] for s in stops]) for c in range(3)], -1)
     return lut.astype(np.uint8)[counts]
+
+
+def thumbnail(kelvin: np.ndarray, size: int = 168) -> bytes:
+    """Square storm portrait for lists, in the portal's navy and gold."""
+    t = np.nan_to_num(kelvin, nan=290.0)[24:104, 24:104]
+    big = np.asarray(Image.fromarray(t.astype(np.float32), "F").resize((size, size), Image.Resampling.BICUBIC))
+    stops = [(188, "#fff6e2"), (200, "#f6d59a"), (212, "#dca055"), (225, "#a8784e"), (243, "#5b6276"), (265, "#1f344c"),
+             (295, "#04101c")]
+    x = [s[0] for s in stops]
+    lut = np.array([_rgb(s[1]) for s in stops], np.float32)
+    rgb = np.stack([np.interp(big, x, lut[:, c]) for c in range(3)], -1).astype(np.uint8)
+    buf = io.BytesIO()
+    Image.fromarray(rgb).save(buf, format="JPEG", quality=85)
+    return buf.getvalue()

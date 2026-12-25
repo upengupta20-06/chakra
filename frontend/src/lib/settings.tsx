@@ -1,18 +1,19 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Zone, setZone } from './format';
 
 export type WindUnit = 'kt' | 'km/h' | 'mph' | 'm/s';
 
 export interface Settings {
   name: string;
   wind: WindUnit;
-  localTime: boolean;
+  zone: Zone;
   animations: boolean;
   autoScan: boolean;
   compactSidebar: boolean;
 }
 
-const DEFAULTS: Settings = { name: 'Duty Analyst', wind: 'kt', localTime: false, animations: true, autoScan: false, compactSidebar: false };
-const KEY = 'cyclone-ai.settings';
+const DEFAULTS: Settings = { name: 'Duty Analyst', wind: 'kt', zone: 'IST', animations: true, autoScan: false, compactSidebar: false };
+const KEY = 'cyclone-ai.settings.v2';
 const FACTOR: Record<WindUnit, number> = { kt: 1, 'km/h': 1.852, mph: 1.15078, 'm/s': 0.514444 };
 
 const read = (): Settings => {
@@ -36,6 +37,7 @@ export const useSettings = () => useContext(Context);
 
 export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [settings, setSettings] = useState(read);
+  setZone(settings.zone); // before children render, so every time on screen agrees
   useEffect(() => {
     try {
       localStorage.setItem(KEY, JSON.stringify(settings));

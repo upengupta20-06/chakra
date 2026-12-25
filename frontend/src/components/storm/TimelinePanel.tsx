@@ -4,6 +4,7 @@ import { Activity } from 'lucide-react';
 import { fetchTimeline } from '../../services/api';
 import { C, axis, tooltipStyle } from '../../lib/chart';
 import { fmtDay, fmtFull, utc } from '../../lib/format';
+import { dayTicks } from '../charts';
 import { useAsync } from '../../lib/useAsync';
 import { Key, Loading, Panel, Problem } from '../Panel';
 
@@ -17,11 +18,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({ cycloneId, current
   const { data, error, loading } = useAsync(() => fetchTimeline(cycloneId), [cycloneId]);
   const rows = data?.points.map((p) => ({ ...p, t: utc(p.time).getTime(), range: [p.low, p.high] }));
 
-  // One tick per day at 00 UTC, thinned for long-lived storms
-  const DAY = 86_400_000;
-  const midnights: number[] = [];
-  if (rows?.length) for (let t = Math.ceil(rows[0].t / DAY) * DAY; t <= rows[rows.length - 1].t; t += DAY) midnights.push(t);
-  const ticks = midnights.filter((_, i) => i % Math.ceil(midnights.length / 12) === 0);
+  const ticks = rows?.length ? dayTicks(rows[0].t, rows[rows.length - 1].t, 12) : [];
 
   return (
     <Panel

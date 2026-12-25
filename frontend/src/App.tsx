@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Header } from './components/layout/Header';
 import { PAGES, Page, Sidebar } from './components/layout/Sidebar';
+import { Scene } from './components/layout/Scene';
 import { Loading, Problem } from './components/Panel';
 import { useSettings } from './lib/settings';
 import { useAsync } from './lib/useAsync';
@@ -110,12 +111,13 @@ export default function App() {
   return (
     <div className="lg:flex min-h-[100dvh]">
       <Sidebar page={route.page} onGo={go} open={menu} onClose={() => setMenu(false)} />
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="relative flex-1 min-w-0 flex flex-col">
+        <Scene tall={route.page === 'overview'} />
         <Header
           live={live} online={!roster.error && !liveError} alerts={alerts.data?.alerts ?? []} storms={storms} history={records}
           onMenu={() => setMenu(true)} onGo={go} onStorm={openStorm} onHistory={openRecord}
         />
-        <main className="flex-1 w-full max-w-[1760px] mx-auto px-4 sm:px-6 py-5">
+        <main className="relative flex-1 w-full max-w-[1640px] mx-auto px-4 sm:px-8 pt-3 pb-8">
           {roster.error ? <Problem message={roster.error} className="h-96" /> : (
             <Suspense fallback={<Loading className="h-96" />}>
               <div key={route.page} className="animate-rise">
@@ -131,7 +133,7 @@ export default function App() {
             </Suspense>
           )}
         </main>
-        <footer className="no-print px-6 pb-5 text-sm text-mute">Satellite data and best tracks from NOAA. A research project, not an official warning service.</footer>
+        <footer className="no-print relative px-4 sm:px-8 pb-6 text-sm text-mute max-w-[1640px] w-full mx-auto">Satellite data and best tracks from NOAA. Header: Hurricane Melissa at sunrise, 28 October 2025, colour-graded from GOES-19. A research project, not an official warning service.</footer>
       </div>
     </div>
   );

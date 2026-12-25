@@ -184,6 +184,13 @@ def test_cloud_layer_is_a_transparent_png(cid):
     assert im.mode == "RGBA" and im.getpixel((0, 0))[3] == 0
 
 
+def test_thumbnail_is_a_square_jpeg(cid):
+    r = client.get(f"/api/cyclones/{cid}/thumb.jpg")
+    assert r.headers["content-type"] == "image/jpeg"
+    assert Image.open(io.BytesIO(r.content)).size == (168, 168)
+    assert client.get("/api/cyclones/XX000000/thumb.jpg").status_code == 404
+
+
 def test_live_serves_the_last_scan_without_the_network():
     live = client.get("/api/live").json()
     assert live["scan"] and len(live["scan"]["alerts"]) == 6

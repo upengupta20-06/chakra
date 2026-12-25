@@ -127,8 +127,8 @@ export const HistoryPage: React.FC<Props> = ({ history, selected, onSelect, onRe
           ) : hit.length ? (
             <ul className="space-y-2.5">{hit.map(([name, n]) => (
               <li key={name}><button className="w-full text-left group" onClick={() => setArea(name)}>
-                <span className="flex justify-between text-sm"><span className="group-hover:text-cyan">{name}</span><span className="font-num font-semibold tabular-nums">{n}</span></span>
-                <span className="block h-2 rounded-sm bg-well mt-1 overflow-hidden"><span className="block h-full rounded-r-sm" style={{ width: `${(n / hit[0][1]) * 100}%`, background: 'linear-gradient(90deg,#39A9E855,#20D6C5)' }} /></span>
+                <span className="flex justify-between text-sm"><span className="group-hover:text-gold">{name}</span><span className="font-num tabular-nums">{n}</span></span>
+                <span className="block h-2 rounded-sm bg-well mt-1 overflow-hidden"><span className="block h-full rounded-r-sm" style={{ width: `${(n / hit[0][1]) * 100}%`, background: 'linear-gradient(90deg,#E9B56744,#E9B567)' }} /></span>
               </button></li>
             ))}</ul>
           ) : <p className="text-sm text-mute">None of these storms came near land at that strength.</p>}
@@ -136,7 +136,7 @@ export const HistoryPage: React.FC<Props> = ({ history, selected, onSelect, onRe
       </div>
 
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4 lg:gap-5">
-        <Panel title="Cyclones per year" action={<div className="flex gap-3"><Key color={C.alt} label="All" /><Key color={C.baseline} label="Cat 3+" /></div>}><YearlyArea storms={shown} from={from} to={to} /></Panel>
+        <Panel title="Cyclones per year" action={<div className="flex gap-3"><Key color={C.brand} label="All" /><Key color={C.alt} label="Cat 3+" /></div>}><YearlyArea storms={shown} from={from} to={to} /></Panel>
         <Panel title="Month of formation"><MonthlyBars storms={shown} /></Panel>
         <Panel title="Peak intensity"><IntensityBars storms={shown} /></Panel>
       </div>
@@ -147,11 +147,11 @@ export const HistoryPage: React.FC<Props> = ({ history, selected, onSelect, onRe
             <thead><tr>{head('name', 'Storm')}<th className="th">Region</th><th className="th">Class</th>{head('peak_vmax', 'Peak wind', true)}{head('start', 'Dates', false, 'pl-6')}{head('days', 'Days', true)}<th className="th pl-6">Formed</th><th className="th">Affected</th></tr></thead>
             <tbody className="tabular-nums">
               {sorted.slice(page * PER_PAGE, (page + 1) * PER_PAGE).map((s) => (
-                <tr key={s.id} onClick={() => { onSelect(s.id); }} className={`cursor-pointer hover:bg-white/5 ${s.id === selected ? 'bg-cyan/10' : ''}`}>
-                  <td className="td font-medium"><button className="hover:text-cyan">{label(s)}</button> <span className="text-mute font-normal">{s.season}</span></td>
+                <tr key={s.id} onClick={() => { onSelect(s.id); }} className={`cursor-pointer hover:bg-white/5 ${s.id === selected ? 'bg-gold/10' : ''}`}>
+                  <td className="td font-medium"><button className="hover:text-gold">{label(s)}</button> <span className="text-mute font-normal">{s.season}</span></td>
                   <td className="td">{BASINS[s.basin]}</td>
                   <td className="td"><span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ backgroundColor: gradeOf(s.peak_vmax).color }} />{gradeOf(s.peak_vmax).label}</span></td>
-                  <td className="td text-right font-num text-base font-semibold">{wind(s.peak_vmax)} {settings.wind}</td>
+                  <td className="td text-right font-num text-base">{wind(s.peak_vmax)} {settings.wind}</td>
                   <td className="td pl-6 whitespace-nowrap">{fmtDay(s.start)} to {fmtDay(s.end)} {utc(s.end).getUTCFullYear()}</td>
                   <td className="td text-right">{s.days}</td>
                   <td className="td pl-6 whitespace-nowrap"><span className="inline-flex items-center gap-1 text-soft"><MapPin className="w-3.5 h-3.5 text-mute" />{latLon(...s.formed)}</span></td>

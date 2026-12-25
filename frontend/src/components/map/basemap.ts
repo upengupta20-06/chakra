@@ -45,13 +45,13 @@ export async function addLand(map: L.Map): Promise<{ satellite: (on: boolean) =>
     // Copies either side keep land under tracks that cross the date line
     for (const shift of [-360, 0, 360]) {
       shapes.push(L.polygon(land.map((rings) => rings.map((r) => r.map(([lat, lon]) => L.latLng(lat, lon + shift)))), {
-        pane: 'land', renderer, interactive: false, color: '#46697c', weight: 0.8, fillColor: '#1b2f3b', fillOpacity: 1
+        pane: 'land', renderer, interactive: false, color: '#3f566d', weight: 0.8, fillColor: '#0f2032', fillOpacity: 1
       }).addTo(map));
     }
   }
   return {
     // Over a satellite image only the outline is wanted
-    satellite: (on) => shapes.forEach((s) => s.setStyle(on ? { fillOpacity: 0, color: '#8fd6d2', weight: 0.7 } : { fillOpacity: 1, color: '#46697c', weight: 0.8 }))
+    satellite: (on) => shapes.forEach((s) => s.setStyle(on ? { fillOpacity: 0, color: '#c9a56a', weight: 0.7 } : { fillOpacity: 1, color: '#3f566d', weight: 0.8 }))
   };
 }
 

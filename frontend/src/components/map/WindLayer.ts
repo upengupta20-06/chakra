@@ -10,7 +10,7 @@ export interface Vortex {
 
 const NM = 1.852;
 const COLORS: [number, [number, number, number]][] = [
-  [0, [57, 169, 232]], [34, [32, 214, 197]], [64, [245, 222, 107]], [96, [255, 181, 71]], [130, [255, 98, 95]]
+  [0, [111, 168, 220]], [34, [205, 222, 238]], [64, [243, 221, 139]], [96, [242, 182, 90]], [130, [240, 96, 77]]
 ];
 const tint = (kt: number) => {
   const i = Math.max(1, COLORS.findIndex(([v]) => v >= kt) === -1 ? COLORS.length - 1 : COLORS.findIndex(([v]) => v >= kt));

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pause, Play, Satellite } from 'lucide-react';
 import { SatelliteFrame } from '../../types';
-import { SENSORS, SensorCode, fmtDayHour } from '../../lib/format';
+import { SENSORS, SensorCode, fmtDayHour, zoneLabel } from '../../lib/format';
 import { Loading, Panel, Problem } from '../Panel';
 
 const ABOUT: Record<SensorCode, { text: string; unit: string; ramp: string }> = {
@@ -52,13 +52,13 @@ export const SatelliteViewer: React.FC<SatelliteViewerProps> = ({ frames, isLoad
                 </div>
               )}
               <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/70 text-sm text-ink tabular-nums">
-                {fmtDayHour(frame.time)} UTC
+                {fmtDayHour(frame.time)} {zoneLabel()}
               </div>
             </div>
             <div className="grid grid-cols-4 sm:grid-cols-2 gap-2 content-start">
               {SENSORS.map((s) => (
                 <button key={s.code} onClick={() => setSensor(s.code)} aria-pressed={sensor === s.code} className="text-left">
-                  <img src={frame.channels[s.code].image_url} alt="" className={`w-full aspect-square rounded border-2 ${sensor === s.code ? 'border-cyan' : 'border-line hover:border-mute/50'}`} />
+                  <img src={frame.channels[s.code].image_url} alt="" className={`w-full aspect-square rounded border-2 ${sensor === s.code ? 'border-gold' : 'border-line hover:border-mute/50'}`} />
                   <span className="block text-sm text-soft mt-1">{s.name}</span>
                 </button>
               ))}
@@ -84,7 +84,7 @@ export const SatelliteViewer: React.FC<SatelliteViewerProps> = ({ frames, isLoad
                 key={f.time}
                 onClick={() => { setIndex(i); setPlaying(false); }}
                 aria-pressed={i === index}
-                className={`px-2.5 py-1 rounded text-sm border ${i === index ? 'bg-cyan/15 text-cyan border-cyan/50' : 'bg-well text-mute border-line hover:text-ink'}`}
+                className={`px-2.5 py-1 rounded text-sm border ${i === index ? 'bg-gold/15 text-gold border-gold/50' : 'bg-well text-mute border-line hover:text-ink'}`}
               >
                 {f.timestep_label === 'CURRENT' ? 'Now' : f.timestep_label.replace('T-', '−')}
               </button>

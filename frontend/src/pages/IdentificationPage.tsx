@@ -27,7 +27,7 @@ const ScaleBar: React.FC<{ value: number; low: number; high: number; truth: numb
         {SCALE.map((s, i) => <span key={s.short} style={{ width: at((SCALE[i + 1]?.min ?? max) - s.min), backgroundColor: s.color, opacity: gradeOf(value).short === s.short ? 1 : 0.38 }} />)}
       </div>
       <div className="absolute top-[26px] h-[22px] rounded border-2 border-white/80 bg-white/10 transition-all duration-500" style={{ left: at(low), width: `calc(${at(high)} - ${at(low)})` }} />
-      <div className="absolute top-0 -translate-x-1/2 text-center transition-all duration-500" style={{ left: at(value) }}><span className="font-num font-semibold tabular-nums">{wind(value)}</span><span className="block w-0.5 h-7 bg-white mx-auto" /></div>
+      <div className="absolute top-0 -translate-x-1/2 text-center transition-all duration-500" style={{ left: at(value) }}><span className="font-num tabular-nums">{wind(value)}</span><span className="block w-0.5 h-7 bg-white mx-auto" /></div>
       <div className="absolute bottom-0 -translate-x-1/2 text-sm text-amber whitespace-nowrap transition-all duration-500" style={{ left: `clamp(3.2rem, ${at(truth)}, calc(100% - 3.2rem))` }}>best track {wind(truth)} {settings.wind}</div>
     </div>
   );
@@ -62,9 +62,9 @@ export const IdentificationPage: React.FC<Props> = ({ detail, storms, onSeek, on
       <Panel>
         <div className="grid lg:grid-cols-12 gap-6 items-center">
           <div className="lg:col-span-3">
-            <div className="font-num text-3xl font-semibold leading-none">{stormTitle(storm)} <span className="text-mute font-medium">{storm.season}</span></div>
+            <div className="font-num text-3xl leading-none">{stormTitle(storm)} <span className="text-mute font-medium">{storm.season}</span></div>
             <p className="text-sm text-mute mt-1.5">{BASINS[storm.basin]}, {latLon(storm.current_latitude, storm.current_longitude)}</p>
-            <p className="font-num text-2xl font-semibold mt-4" style={{ color: gradeOf(p?.ai_vmax ?? 0).color }}>{p?.intensity_class ?? 'Estimating'}</p>
+            <p className="font-num text-2xl mt-4" style={{ color: gradeOf(p?.ai_vmax ?? 0).color }}>{p?.intensity_class ?? 'Estimating'}</p>
             {storm.held_out && <p className="text-sm text-mute mt-1">The model never saw this season in training.</p>}
           </div>
           <div className="lg:col-span-6">
@@ -89,7 +89,7 @@ export const IdentificationPage: React.FC<Props> = ({ detail, storms, onSeek, on
             <Stat label="Gale radius" value={p?.ai_r34 ? Math.round(p.ai_r34 * 1.852) : '–'} unit="km" note={storm.current_r35 ? `Best track ${Math.round(storm.current_r35 * 1.852)}` : 'Not analysed'} />
             <Stat label="Sensors used" value={p ? `${p.active_channels_count} of 4` : '–'} note={p && !p.channels_used.VIS ? 'No daylight for visible' : p && !p.channels_used.WV ? 'Water vapour missing' : 'All reporting'} />
             <Stat label="Life stage" value={<span className="text-xl capitalize">{storm.lifecycle_stage.toLowerCase()}</span>} note={storm.lifecycle_desc} />
-            <Stat label={storm.trend_window_hours ? `Change in ${storm.trend_window_hours} h` : 'Change'} value={storm.trend_window_hours ? signed(wind(storm.delta_vmax)) : '–'} unit={settings.wind} color={storm.is_ri ? '#FF625F' : undefined} note={storm.trend.toLowerCase()} />
+            <Stat label={storm.trend_window_hours ? `Change in ${storm.trend_window_hours} h` : 'Change'} value={storm.trend_window_hours ? signed(wind(storm.delta_vmax)) : '–'} unit={settings.wind} color={storm.is_ri ? '#F0604D' : undefined} note={storm.trend.toLowerCase()} />
           </div>
         </Panel>
         <MissingSensorTester cycloneId={id} at={at} full={p} />

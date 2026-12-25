@@ -26,7 +26,7 @@ export const PerformancePage: React.FC = () => {
   return (
     <div className="space-y-4 lg:space-y-5">
       <div>
-        <h3 className="font-num text-xl font-semibold">Wind estimate</h3>
+        <h3 className="font-num text-xl">Wind estimate</h3>
         <p className="text-sm text-soft mt-1 max-w-3xl">
           Trained on {data.training_seasons.join(' to ')} and tested on {data.evaluation_storms} storms from {data.test_seasons.join(' to ')}, which played no part in
           training or tuning. Ranges in brackets are 95% intervals from resampling whole storms.
@@ -51,7 +51,7 @@ export const PerformancePage: React.FC = () => {
                   <span className="tabular-nums text-ink">{a.rmse} kt <span className="text-sm text-mute">({a.rmse_ci.join(' to ')})</span></span>
                 </div>
                 <div className="h-2 bg-well rounded mt-1">
-                  <div className="h-full rounded" style={{ width: `${(a.rmse / worst) * 100}%`, backgroundColor: i === data.ablation.length - 1 ? C.model : '#5f7a88' }} />
+                  <div className="h-full rounded" style={{ width: `${(a.rmse / worst) * 100}%`, backgroundColor: i === data.ablation.length - 1 ? C.brand : '#4d6176' }} />
                 </div>
               </li>
             ))}
@@ -74,7 +74,7 @@ export const PerformancePage: React.FC = () => {
                 <YAxis type="number" dataKey="predicted" name="Estimated" domain={[0, 180]} ticks={[0, 60, 120, 180]} unit=" kt" width={64} {...axis} />
                 <Tooltip {...tooltipStyle} cursor={{ stroke: C.cursor, strokeDasharray: '3 3' }} />
                 <ReferenceLine segment={[{ x: 0, y: 0 }, { x: 180, y: 180 }]} stroke={C.cursor} />
-                <Scatter data={data.scatter_data} fill={C.model} fillOpacity={0.45} isAnimationActive={false} />
+                <Scatter data={data.scatter_data} fill={C.brand} fillOpacity={0.45} isAnimationActive={false} />
               </ScatterChart>
             </ResponsiveContainer>
           </div>
@@ -86,9 +86,9 @@ export const PerformancePage: React.FC = () => {
         subtitle="Mean wind error. Persistence means assuming nothing changes, the baseline any forecast has to beat."
         action={
           <div className="flex flex-wrap gap-3">
-            <Key color={C.model} label="Chakra" />
-            <Key color={C.alt} label="Track only, no imagery" />
-            <Key color={C.baseline} label="Persistence" />
+            <Key color={C.brand} label="Chakra" />
+            <Key color={C.model} label="Track only, no imagery" />
+            <Key color={C.later} label="Persistence" />
           </div>
         }
       >
@@ -100,9 +100,9 @@ export const PerformancePage: React.FC = () => {
                 <XAxis dataKey="lead_h" tickFormatter={(h) => `+${h} h`} {...axis} />
                 <YAxis unit=" kt" width={64} domain={[0, 'auto']} {...axis} axisLine={false} />
                 <Tooltip {...tooltipStyle} labelFormatter={(h) => `+${h} h`} formatter={(v: number, n: string) => [`${v} kt`, n]} cursor={{ stroke: C.cursor }} />
-                <Line dataKey="mae_persistence" name="Persistence" stroke={C.baseline} strokeWidth={2} dot={{ r: 4, fill: C.baseline, strokeWidth: 0 }} isAnimationActive={false} />
-                <Line dataKey="mae_track_only" name="Track only" stroke={C.alt} strokeWidth={2} dot={{ r: 4, fill: C.alt, strokeWidth: 0 }} isAnimationActive={false} />
-                <Line dataKey="mae_chakra" name="Chakra" stroke={C.model} strokeWidth={2} dot={{ r: 4, fill: C.model, strokeWidth: 0 }} isAnimationActive={false} />
+                <Line dataKey="mae_persistence" name="Persistence" stroke={C.later} strokeWidth={2} dot={{ r: 4, fill: C.later, strokeWidth: 0 }} isAnimationActive={false} />
+                <Line dataKey="mae_track_only" name="Track only" stroke={C.model} strokeWidth={2} dot={{ r: 4, fill: C.model, strokeWidth: 0 }} isAnimationActive={false} />
+                <Line dataKey="mae_chakra" name="Chakra" stroke={C.brand} strokeWidth={2} dot={{ r: 4, fill: C.brand, strokeWidth: 0 }} isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -150,7 +150,7 @@ export const PerformancePage: React.FC = () => {
                   aria-pressed={active}
                   disabled={active && on.length === 1}
                   onClick={() => setOn(active ? on.filter((c) => c !== s.code) : [...on, s.code])}
-                  className={`px-2.5 py-1.5 rounded text-sm border ${active ? 'bg-cyan/15 text-cyan border-cyan/50' : 'bg-well text-mute border-line'}`}
+                  className={`px-2.5 py-1.5 rounded text-sm border ${active ? 'bg-gold/15 text-gold border-gold/50' : 'bg-well text-mute border-line'}`}
                 >
                   {s.name}
                 </button>
@@ -173,7 +173,7 @@ export const PerformancePage: React.FC = () => {
                 <YAxis unit=" kt" width={64} {...axis} axisLine={false} />
                 <Tooltip {...tooltipStyle} cursor={{ fill: '#ffffff0d' }} formatter={(v: number) => [`${v} kt`, 'RMSE']} />
                 <Bar dataKey="rmse" radius={[4, 4, 0, 0]} isAnimationActive={false} shape={(p: any) => (
-                  <path d={`M${p.x},${p.y + p.height}v${-p.height + 3}q0,-3 3,-3h${p.width - 6}q3,0 3,3v${p.height - 3}z`} fill={p.payload.sensors === subset?.sensors ? C.model : '#4b6675'} className="cursor-pointer" />
+                  <path d={`M${p.x},${p.y + p.height}v${-p.height + 3}q0,-3 3,-3h${p.width - 6}q3,0 3,3v${p.height - 3}z`} fill={p.payload.sensors === subset?.sensors ? C.brand : '#2f4255'} className="cursor-pointer" />
                 )} />
               </BarChart>
             </ResponsiveContainer>
@@ -218,7 +218,7 @@ export const PerformancePage: React.FC = () => {
                     const share = rowTotals[i] ? n / rowTotals[i] : 0;
                     return (
                       <td key={j} className="p-0.5" title={`${n} fixes`}>
-                        <div className="rounded py-1.5" style={{ backgroundColor: `rgba(32,214,197,${share * 0.85})`, color: share > 0 ? '#F2F6F8' : '#5f7a88' }}>
+                        <div className="rounded py-1.5" style={{ backgroundColor: `rgba(233,181,103,${share * 0.85})`, color: share > 0 ? '#F6F1E7' : '#4d6176' }}>
                           {n ? `${Math.round(share * 100)}%` : '·'}
                         </div>
                       </td>

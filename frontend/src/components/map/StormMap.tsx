@@ -3,7 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { CycloneDetail, HistoryTrack, LiveScan, PathForecast, RegionAlert } from '../../types';
 import { cloudUrl, mosaicUrl } from '../../services/api';
-import { BASINS, fmtDayHour, latLon, stormTitle } from '../../lib/format';
+import { BASINS, fmtDayHour, latLon, stormTitle, zoneLabel } from '../../lib/format';
 import { LEVELS, gradeOf } from '../../lib/chart';
 import { useSettings } from '../../lib/settings';
 import { REGIONS, addLand, cone, createMap, east, stormIcon, tip, unwrap, worldView } from './basemap';
@@ -132,7 +132,7 @@ export const StormMap: React.FC<StormMapProps> = ({
     const g = areas.current!.clearLayers();
     if (!show.regions || !regions) return;
     for (const a of regions) {
-      const color = a.level === 'GREEN' ? '#20D6C5' : LEVELS[a.level].color;
+      const color = a.level === 'GREEN' ? '#6FA8DC' : LEVELS[a.level].color;
       const shape = REGIONS[a.basin];
       for (const k of [-360, 0, 360]) {
         L.polygon(shape.map(([la, lo]) => [la, lo + k] as [number, number]), {
@@ -160,36 +160,36 @@ export const StormMap: React.FC<StormMapProps> = ({
       const n = storm.fix_index;
       const here = pts[n];
       const grade = gradeOf(storm.current_vmax);
-      L.polyline(pts.slice(0, n + 1), { color: '#F2F6F8', weight: 2.5, opacity: 0.9 }).addTo(g);
+      L.polyline(pts.slice(0, n + 1), { color: '#E9B567', weight: 2.8, opacity: 1 }).addTo(g);
       if (show.path && path) {
         const next = unwrap(path.points.map((p) => [p.latitude, p.longitude]), here[1]);
         const nodes = [{ lat: here[0], lon: here[1], km: 15 }, ...path.points.map((p, i) => ({ lat: next[i][0], lon: next[i][1], km: p.radius_km }))];
-        L.polygon(cone(nodes), { color: '#20D6C5', weight: 1, opacity: 0.5, fillColor: '#20D6C5', fillOpacity: 0.1, interactive: false }).addTo(g);
-        L.polyline([here, ...next], { color: '#20D6C5', weight: 2.5, dashArray: '7 7' }).addTo(g);
+        L.polygon(cone(nodes), { color: '#F6F1E7', weight: 1, opacity: 0.45, fillColor: '#CFDDEB', fillOpacity: 0.11, interactive: false }).addTo(g);
+        L.polyline([here, ...next], { color: '#F6F1E7', weight: 2.5, dashArray: '7 7' }).addTo(g);
         path.points.forEach((p, i) => {
-          L.circleMarker(next[i], { radius: 5, color: '#20D6C5', weight: 2, fillColor: '#101B25', fillOpacity: 1 })
-            .bindTooltip(tip(`Projected, +${p.lead_h} h`, `${fmtDayHour(p.valid_time)} UTC`, `Two in three storms fall within ${p.radius_km} km`, p.observed ? `This one was ${p.observed.error_km} km off` : ''))
+          L.circleMarker(next[i], { radius: 5, color: '#F6F1E7', weight: 2, fillColor: '#000911', fillOpacity: 1 })
+            .bindTooltip(tip(`Projected, +${p.lead_h} h`, `${fmtDayHour(p.valid_time)} ${zoneLabel()}`, `Two in three storms fall within ${p.radius_km} km`, p.observed ? `This one was ${p.observed.error_km} km off` : ''))
             .addTo(g);
         });
       }
       // What came later is drawn faintly: it is there to judge the projection, not to give it away
-      L.polyline(pts.slice(n), { color: '#FFB547', weight: 1.5, opacity: 0.75, dashArray: '1 5' }).addTo(g);
+      L.polyline(pts.slice(n), { color: '#8DB8E8', weight: 2, opacity: 0.95, dashArray: '1 5' }).addTo(g);
       storm.history.forEach((h, i) => {
         if (i === n) return;
         const past = i < n;
-        L.circleMarker(pts[i], { radius: past ? 3.8 : 2.4, fillColor: past ? gradeOf(h.vmax).color : '#FFB547', color: '#101B25', weight: 1, fillOpacity: past ? 1 : 0.7 })
-          .bindTooltip(tip(`${fmtDayHour(h.time)} UTC`, `${h.vmax} kt, ${latLon(h.latitude, h.longitude)}`, past ? '' : 'Later position (observed)'))
+        L.circleMarker(pts[i], { radius: past ? 3.8 : 2.4, fillColor: past ? gradeOf(h.vmax).color : '#8DB8E8', color: '#000911', weight: 1, fillOpacity: past ? 1 : 0.7 })
+          .bindTooltip(tip(`${fmtDayHour(h.time)} ${zoneLabel()}`, `${h.vmax} kt, ${latLon(h.latitude, h.longitude)}`, past ? '' : 'Later position (observed)'))
           .addTo(g);
       });
       if (storm.current_r35) {
-        L.circle(here, { radius: storm.current_r35 * 1852, color: '#FFB547', weight: 1.4, opacity: 0.8, fillOpacity: 0.04, interactive: false }).addTo(g);
+        L.circle(here, { radius: storm.current_r35 * 1852, color: '#F3DD8B', weight: 1.2, opacity: 0.75, fillOpacity: 0.04, interactive: false }).addTo(g);
       }
       if (storm.current_vmax >= 64) {
         const core = storm.current_r35 ? Math.min(0.55, 0.25 + storm.current_vmax / 600) * storm.current_r35 : 50;
-        L.circle(here, { radius: core * 1852, color: '#FF625F', weight: 1.4, opacity: 0.85, fillColor: '#FF625F', fillOpacity: 0.07, interactive: false }).addTo(g);
+        L.circle(here, { radius: core * 1852, color: '#F0604D', weight: 1.4, opacity: 0.85, fillColor: '#F0604D', fillOpacity: 0.07, interactive: false }).addTo(g);
       }
       L.marker(here, { icon: stormIcon(grade.color, here[0] < 0, 30), zIndexOffset: 500 })
-        .bindTooltip(tip(`${stormTitle(storm)}, ${storm.current_vmax} kt`, `${fmtDayHour(storm.current_time)} UTC`, latLon(here[0], here[1])))
+        .bindTooltip(tip(`${stormTitle(storm)}, ${storm.current_vmax} kt`, `${fmtDayHour(storm.current_time)} ${zoneLabel()}`, latLon(here[0], here[1])))
         .addTo(g);
       frame(storm.cyclone_id, pts.map(([a, b]) => [a, b] as [number, number]), 6);
       return;
@@ -198,19 +198,19 @@ export const StormMap: React.FC<StormMapProps> = ({
     if (scan) {
       scan.storms.forEach((s) => {
         const sure = s.confidence >= 0.5;
-        const color = sure ? s.intensity_color : '#F5DE6B';
+        const color = sure ? s.intensity_color : '#F3DD8B';
         const lon = east(s.lon);
         const here: [number, number] = [s.lat, lon];
         const past = unwrap(s.past.map((p) => [p.lat, p.lon]), lon);
         if (sure) {
-          if (past.length) L.polyline([here, ...past], { color: '#F2F6F8', weight: 2, opacity: 0.85 }).addTo(g);
-          past.forEach((p, i) => L.circleMarker(p, { radius: 3, color: '#101B25', weight: 1, fillColor: '#F2F6F8', fillOpacity: 1 }).bindTooltip(tip(`${fmtDayHour(s.past[i].time)} UTC`, 'Earlier detection')).addTo(g));
+          if (past.length) L.polyline([here, ...past], { color: '#E9B567', weight: 2.2, opacity: 1 }).addTo(g);
+          past.forEach((p, i) => L.circleMarker(p, { radius: 3, color: '#000911', weight: 1, fillColor: '#E9B567', fillOpacity: 1 }).bindTooltip(tip(`${fmtDayHour(s.past[i].time)} ${zoneLabel()}`, 'Earlier detection')).addTo(g));
           if (show.path && s.path.length) {
             const next = unwrap(s.path.map((p) => [p.latitude, p.longitude]), lon);
             L.polygon(cone([{ lat: s.lat, lon, km: 30 }, ...s.path.map((p, i) => ({ lat: next[i][0], lon: next[i][1], km: p.radius_km }))]), {
-              color: '#20D6C5', weight: 1, opacity: 0.5, fillColor: '#20D6C5', fillOpacity: 0.12, interactive: false
+              color: '#F6F1E7', weight: 1, opacity: 0.45, fillColor: '#CFDDEB', fillOpacity: 0.12, interactive: false
             }).addTo(g);
-            L.polyline([here, ...next], { color: '#20D6C5', weight: 2, dashArray: '7 7' }).addTo(g);
+            L.polyline([here, ...next], { color: '#F6F1E7', weight: 2, dashArray: '7 7' }).addTo(g);
           }
         }
         const d = s.half_deg;
@@ -239,7 +239,7 @@ export const StormMap: React.FC<StormMapProps> = ({
     if (record) {
       const pts = unwrap(record.track.map(([a, b]) => [a, b]), east(record.track[0][1]));
       pts.slice(1).forEach((p, i) => L.polyline([pts[i], p], { color: gradeOf(record.track[i + 1][2]).color, weight: 3.5 }).addTo(g));
-      pts.forEach((p, i) => L.circleMarker(p, { radius: 3, color: '#101B25', weight: 1, fillColor: gradeOf(record.track[i][2]).color, fillOpacity: 1 }).bindTooltip(tip(`${record.track[i][2]} kt`, latLon(p[0], p[1]))).addTo(g));
+      pts.forEach((p, i) => L.circleMarker(p, { radius: 3, color: '#000911', weight: 1, fillColor: gradeOf(record.track[i][2]).color, fillOpacity: 1 }).bindTooltip(tip(`${record.track[i][2]} kt`, latLon(p[0], p[1]))).addTo(g));
       frame(record.id, pts, 6);
     } else if (framed.current === '') {
       framed.current = 'world';

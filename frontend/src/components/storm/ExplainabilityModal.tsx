@@ -56,8 +56,8 @@ export const ExplainabilityModal: React.FC<ExplainabilityModalProps> = ({ cyclon
               <h3 className="text-sm text-soft mb-2">Where it looked</h3>
               <img src={data.overlay_image_url} alt={`Occlusion map over ${data.base_channel}`} className="w-full aspect-square rounded border border-line [image-rendering:auto]" />
               <div className="flex items-center justify-between text-sm text-soft mt-2">
-                <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-sm bg-[#FF625F]" />Raises the estimate</span>
-                <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-sm bg-[#39A9E8]" />Lowers it</span>
+                <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-sm bg-[#F0604D]" />Raises the estimate</span>
+                <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-sm bg-[#8DB8E8]" />Lowers it</span>
               </div>
               <div className="grid grid-cols-4 gap-1.5 mt-3">
                 {SENSORS.map((s, i) => (
@@ -65,7 +65,7 @@ export const ExplainabilityModal: React.FC<ExplainabilityModalProps> = ({ cyclon
                     key={s.code}
                     onClick={() => setBase(i)}
                     aria-pressed={base === i}
-                    className={`py-1 text-sm rounded border ${base === i ? 'bg-cyan/15 text-cyan border-cyan/50' : 'bg-well text-mute border-line hover:text-ink'}`}
+                    className={`py-1 text-sm rounded border ${base === i ? 'bg-gold/15 text-gold border-gold/50' : 'bg-well text-mute border-line hover:text-ink'}`}
                   >
                     {s.code}
                   </button>
@@ -88,7 +88,7 @@ export const ExplainabilityModal: React.FC<ExplainabilityModalProps> = ({ cyclon
                         <span
                           className="absolute h-full rounded"
                           style={{
-                            backgroundColor: s.effect_kt >= 0 ? '#FF625F' : '#39A9E8',
+                            backgroundColor: s.effect_kt >= 0 ? '#F0604D' : '#8DB8E8',
                             width: `${(Math.abs(s.effect_kt) / limit) * 50}%`,
                             left: s.effect_kt >= 0 ? '50%' : undefined,
                             right: s.effect_kt < 0 ? '50%' : undefined

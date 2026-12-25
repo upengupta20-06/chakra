@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Download, FileJson, Printer } from 'lucide-react';
 import { CycloneDetail, CycloneSummary } from '../types';
 import { fetchAnalogs, fetchSatellite, fetchStructure, predictForecast, predictIntensity, predictPath } from '../services/api';
-import { BASINS, fmtDayHour, fmtFull, latLon, signed, stormTitle } from '../lib/format';
+import { BASINS, fmtDayHour, fmtFull, latLon, signed, stormTitle, zoneLabel } from '../lib/format';
 import { download, toCsv } from '../lib/download';
 import { Async, useAsync } from '../lib/useAsync';
 import { useSettings } from '../lib/settings';
@@ -52,19 +52,19 @@ const StormReport: React.FC<Props> = ({ detail, storms, onSeek, onStorm }) => {
         <div className="flex gap-2">
           <button className="primary" disabled={!r} onClick={() => window.print()}><Printer className="w-4 h-4" />Print or save PDF</button>
           <button className="chip" disabled={!r} onClick={() => { const { image, ...rest } = r!; download(`${file}.json`, 'application/json', JSON.stringify({ storm: { ...storm, history: storm.history.slice(0, storm.fix_index + 1) }, ...rest }, null, 2)); }}><FileJson className="w-3.5 h-3.5" />JSON</button>
-          <button className="chip" onClick={() => download(`${file}-track.csv`, 'text/csv', toCsv(storm.history.slice(0, storm.fix_index + 1).map((h) => ({ time_utc: h.time, latitude: h.latitude, longitude: h.longitude, wind_kt: h.vmax, pressure_hpa: h.mslp, gale_radius_nm: h.r35 }))))}><Download className="w-3.5 h-3.5" />Track CSV</button>
+          <button className="chip" onClick={() => download(`${file}-track.csv`, 'text/csv', toCsv(storm.history.slice(0, storm.fix_index + 1).map((h) => ({ time: fmtFull(h.time), time_utc: h.time, latitude: h.latitude, longitude: h.longitude, wind_kt: h.vmax, pressure_hpa: h.mslp, gale_radius_nm: h.r35 }))))}><Download className="w-3.5 h-3.5" />Track CSV</button>
         </div>
       </div>
 
       {all.error ? <Problem message={all.error} /> : !r ? <Loading label="Preparing the report" className="h-96" /> : (
         <article className={`print-page mx-auto max-w-[860px] bg-[#fbfdfd] text-[#14212b] rounded-lg shadow-glass px-7 py-8 sm:px-12 sm:py-10 text-[15px] leading-relaxed transition-opacity ${all.loading ? 'opacity-60' : ''}`}>
-          <header className="flex items-start justify-between gap-6 border-b-2 border-[#0f9d92] pb-4">
+          <header className="flex items-start justify-between gap-6 border-b-2 border-[#c08a3a] pb-4">
             <div>
-              <p className="text-sm text-[#0b7f76] font-semibold">CYCLONE AI situation report</p>
-              <h2 className="font-num text-3xl font-semibold leading-tight mt-1">{stormTitle(storm)} {storm.season}</h2>
+              <p className="text-sm text-[#8a5f1e] font-semibold">CYCLONE AI situation report</p>
+              <h2 className="font-num text-3xl leading-tight mt-1">{stormTitle(storm)} {storm.season}</h2>
               <p className="text-[#5a6b75]">{BASINS[storm.basin]}. Valid {fmtFull(at)}.</p>
             </div>
-            <div className="text-right shrink-0"><p className="font-num text-4xl font-semibold leading-none tabular-nums">{wind(r.guess.ai_vmax)} <span className="text-lg font-medium">{u}</span></p><p className="text-[#5a6b75] mt-1">{r.guess.intensity_class}</p></div>
+            <div className="text-right shrink-0"><p className="font-num text-4xl leading-none tabular-nums">{wind(r.guess.ai_vmax)} <span className="text-lg font-medium">{u}</span></p><p className="text-[#5a6b75] mt-1">{r.guess.intensity_class}</p></div>
           </header>
 
           <p className="mt-5">
@@ -87,9 +87,9 @@ const StormReport: React.FC<Props> = ({ detail, storms, onSeek, onStorm }) => {
             </tbody></table>
           </div>
 
-          <h3 className="font-num text-xl font-semibold mt-8 mb-2">Outlook</h3>
+          <h3 className="font-num text-xl mt-8 mb-2">Outlook</h3>
           <table className="w-full tabular-nums">
-            <thead><tr className="text-left text-[#5a6b75] border-b border-[#cfdadd]"><th className="font-medium py-1.5">Lead</th><th className="font-medium">Valid, UTC</th><th className="font-medium">Wind (90% interval)</th><th className="font-medium">Projected centre</th><th className="font-medium text-right">Radius</th></tr></thead>
+            <thead><tr className="text-left text-[#5a6b75] border-b border-[#cfdadd]"><th className="font-medium py-1.5">Lead</th><th className="font-medium">Valid, {zoneLabel()}</th><th className="font-medium">Wind (90% interval)</th><th className="font-medium">Projected centre</th><th className="font-medium text-right">Radius</th></tr></thead>
             <tbody>{[6, 12, 18, 24, 36, 48, 72].map((h) => {
               const f = r.forecast.leads.find((l) => l.lead_h === h);
               const p = r.path.points.find((l) => l.lead_h === h);

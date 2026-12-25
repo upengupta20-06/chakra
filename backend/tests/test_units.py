@@ -15,10 +15,16 @@ from chakra_ml.live import Mosaic
 from chakra_ml.serving import FORECAST_FEATURES, conformal_margin, displace, path_features, sensor_key, track_features
 
 
-@pytest.mark.parametrize("v,short", [(0, "TD"), (33.9, "TD"), (34, "TS"), (63.9, "TS"), (64, "CAT 1"), (82.9, "CAT 1"),
+@pytest.mark.parametrize("v,short", [(0, "TD"), (33.4, "TD"), (34, "TS"), (63.4, "TS"), (64, "CAT 1"), (82.4, "CAT 1"),
                                      (83, "CAT 2"), (96, "CAT 3"), (113, "CAT 4"), (137, "CAT 5"), (190, "CAT 5")])
 def test_scale_boundaries(v, short):
     assert classify_intensity(v)["short_name"] == short
+
+
+def test_class_agrees_with_the_whole_knots_on_screen():
+    """63.6 is shown as 64 kt, so it must not be called a tropical storm."""
+    assert classify_intensity(63.6)["short_name"] == classify_intensity(64)["short_name"]
+    assert classify_intensity(112.5)["short_name"] == classify_intensity(113)["short_name"]
 
 
 def test_rapid_intensification_needs_a_full_day():

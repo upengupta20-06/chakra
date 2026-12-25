@@ -6,7 +6,7 @@ import { BASINS, stormTitle } from '../../lib/format';
 export const StormPicker: React.FC<{ storms: CycloneSummary[]; value?: string; onChange: (id: string) => void; className?: string }> = ({
   storms, value, onChange, className = ''
 }) => (
-  <select value={value ?? ''} onChange={(e) => onChange(e.target.value)} aria-label="Storm" className={`field !py-1.5 pr-8 font-medium ${className}`}>
+  <select value={value ?? ''} onChange={(e) => onChange(e.target.value)} aria-label="Storm" className={`field !bg-raised/90 !rounded-full !py-2 !pl-4 pr-8 font-serif ${className}`}>
     {Object.keys(BASINS).filter((b) => storms.some((s) => s.basin === b)).map((b) => (
       <optgroup key={b} label={BASINS[b]}>
         {storms.filter((s) => s.basin === b).map((s) => (

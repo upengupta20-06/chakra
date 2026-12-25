@@ -36,13 +36,13 @@ export const MissingSensorTester: React.FC<{ cycloneId: string; at: string; full
                 aria-checked={active}
                 disabled={active && on.length === 1}
                 onClick={() => toggle(s.code)}
-                className={`text-left p-3 rounded border flex items-center justify-between gap-2 disabled:cursor-not-allowed ${active ? 'bg-well border-cyan' : 'bg-well border-line opacity-60'}`}
+                className={`text-left p-3 rounded border flex items-center justify-between gap-2 disabled:cursor-not-allowed ${active ? 'bg-well border-gold' : 'bg-well border-line opacity-60'}`}
               >
                 <span>
                   <span className="block text-sm font-semibold text-ink">{s.name}</span>
                   <span className="block text-sm text-mute">{unseen ? 'no data at this time' : s.detail}</span>
                 </span>
-                <span className={`w-7 h-4 rounded-full p-0.5 shrink-0 ${active ? 'bg-cyan' : 'bg-mute/40'}`}>
+                <span className={`w-7 h-4 rounded-full p-0.5 shrink-0 ${active ? 'bg-gold' : 'bg-mute/40'}`}>
                   <span className={`block w-3 h-3 rounded-full bg-white transition-transform ${active ? 'translate-x-3' : ''}`} />
                 </span>
               </button>

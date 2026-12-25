@@ -9,7 +9,7 @@ import { useAsync } from '../../lib/useAsync';
 import { Key, Loading, Panel, Problem } from '../Panel';
 
 const HOUR = 3_600_000;
-const LEVEL = { HIGH: '#FF625F', ELEVATED: '#FFB547', LOW: '#C4D1D8' };
+const LEVEL = { HIGH: '#F0604D', ELEVATED: '#F2B65A', LOW: '#CBD2DA' };
 
 export const ForecastPanel: React.FC<{ storm: CycloneDetail }> = ({ storm }) => {
   const { data, error, loading } = useAsync(
@@ -38,7 +38,7 @@ export const ForecastPanel: React.FC<{ storm: CycloneDetail }> = ({ storm }) => 
           <Key color={C.observed} label="Observed" />
           <Key color={C.model} label="Forecast" />
           <Key color={C.model} label="90% interval" kind="band" />
-          {verified && <Key color={C.baseline} label="What happened" kind="dot" />}
+          {verified && <Key color={C.later} label="What happened" kind="dot" />}
         </div>
       }
     >
@@ -63,7 +63,7 @@ export const ForecastPanel: React.FC<{ storm: CycloneDetail }> = ({ storm }) => 
                 <Area dataKey="range" name="90% interval" fill={C.model} fillOpacity={0.18} stroke="none" isAnimationActive={false} activeDot={false} />
                 <Line dataKey="past" name="Observed" stroke={C.observed} strokeWidth={2} dot={false} isAnimationActive={false} />
                 <Line dataKey="forecast" name="Forecast" stroke={C.model} strokeWidth={2} dot={false} isAnimationActive={false} />
-                <Line dataKey="actual" name="What happened" stroke="none" dot={{ r: 4.5, fill: C.baseline, stroke: '#1D303B', strokeWidth: 2 }} isAnimationActive={false} />
+                <Line dataKey="actual" name="What happened" stroke="none" dot={{ r: 4.5, fill: C.later, stroke: '#061421', strokeWidth: 2 }} isAnimationActive={false} />
                 <ReferenceLine x={0} stroke={C.cursor} strokeDasharray="3 3" />
               </ComposedChart>
             </ResponsiveContainer>

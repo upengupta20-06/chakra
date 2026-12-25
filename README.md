@@ -17,6 +17,8 @@ Most cyclones never meet a reconnaissance aircraft, so their winds are judged fr
 - **Historical Analysis.** 2,006 storms since 2005 and the countries they reached.
 - **Reports.** A printable situation report for any storm and moment.
 
+Times are shown in IST, with UTC or device time a setting away.
+
 ![Live Monitoring](docs/live.jpg)
 
 ## Results
